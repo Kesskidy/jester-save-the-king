@@ -10,7 +10,8 @@
 | `.agents/workflows/*.md` | Antigravity | Commandes `/nouvelle-salle`, `/verifier`, `/deployer` |
 | `.claude/commands/*.md` | Claude Code | Les mêmes commandes pour Claude |
 | `.github/workflows/deploy.yml` | GitHub | Test + build + publication sur GitHub Pages à chaque push sur `main` |
-| `docs/game-design.md` | tous les agents | **À remplir** avec ton GDD complet |
+| `docs/game-design.md` | tous les agents | GDD complet (*Le Bouffon et le banquet empoisonné*) + points à trancher (§7) |
+| `docs/assets-manifest.md` | Web + Mul + agents | Inventaire complet et nommage normalisé des assets par salle |
 
 ## Démarrage (10 minutes)
 1. Crée un dossier vide `escape-chateau/` et copie-y tout le pack (garde les dossiers cachés `.agents`, `.claude`, `.github`).

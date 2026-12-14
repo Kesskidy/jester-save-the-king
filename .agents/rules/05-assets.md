@@ -7,6 +7,7 @@ description: "À lire pour ajouter, nommer, charger ou remplacer une image, un s
 
 ## Où
 - `public/assets/salleN/` pour une salle, `public/assets/common/` pour ce qui est partagé.
+- **Inventaire complet des fichiers attendus par salle** : voir `docs/assets-manifest.md`.
 
 ## Nommage
 `salleN_type_nom[_etat].ext`, en minuscules, sans accent ni espace :

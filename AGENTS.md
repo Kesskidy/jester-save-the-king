@@ -1,13 +1,13 @@
-# AGENTS.md : Escape game « Le Château du Roi » (BUT3 MMI)
+# AGENTS.md : Escape game « Le Bouffon et le banquet empoisonné » (BUT3 MMI)
 
 > Source de vérité pour tous les agents (Antigravity, Claude Code, Cursor…).
 > Le game design complet est dans `docs/game-design.md` : **le lire avant toute tâche sur une salle**.
 
 ## Le projet en bref
 - Site web façon escape game, en 2D (illusion de 3D possible), dans un château médiéval.
-- 7 salles enchaînées : Office → Cuisine → Salle des armes → Prison → Couloirs & boyau → Cabinet du Chambellan → Finale (confrontation).
-- Public : adultes, mais tout public. Durée cible : 20 à 25 minutes réelles.
-- Projet de 2 jours en équipe (Web + Mul), codé avec l'IA. **La priorité : un jeu jouable de bout en bout, puis le polish.**
+- 7 salles enchaînées : Office → Cuisine → Salle des armes → Cachots → Couloirs & boyau → Cabinet du Chambellan → Salle de banquet (finale).
+- Public : adultes, tout public (humour satirique, aucune violence graphique). Durée cible : 20 à 25 minutes réelles (chrono bougie de 25 min).
+- Projet de 2 jours en équipe (Web + Mul), codé avec l'IA. **La priorité : un jeu jouable de bout en bout, puis le polish.** Ordre conseillé de dev des salles : `1 → 3 → 4 → 5 → 6 → 2 → 7` (cuisine et finale en dernier).
 - Hébergement : GitHub Pages (site statique), déployé par GitHub Actions.
 
 ## Stack (ne pas en sortir sans validation humaine)
@@ -36,7 +36,9 @@ src/
 public/assets/
   common/            # UI, curseurs, polices, sons communs
   salle1/ … salle7/  # images WebP, sons, sprites de chaque salle
-docs/game-design.md  # le GDD (source de vérité du contenu)
+docs/
+  game-design.md      # le GDD complet (source de vérité du contenu)
+  assets-manifest.md  # liste et nommage des assets attendus (contrat Web ↔ Mul)
 ```
 
 ## Commandes
@@ -50,7 +52,7 @@ docs/game-design.md  # le GDD (source de vérité du contenu)
 1. **Une salle = un dossier** dans `src/rooms/`. Ne jamais toucher la salle d'un autre sans le dire.
 2. Toute logique d'énigme (vérifier une réponse, résoudre, déchiffrer) va dans `src/puzzles/` en **fonctions pures** avec un test Vitest.
 3. Le contenu (textes, positions des zones, solutions) va dans `data.ts`, pas dans le code de rendu.
-4. **Chaque objet n'est utilisé qu'une fois** (règle d'escape game) : le moteur le retire de l'inventaire après usage.
+4. **Chaque objet consommable n'est utilisé qu'une fois** (retiré de l'inventaire après usage). Les **documents** se consultent dans le carnet ; les **preuves** ne sont jamais consommées par une énigme et servent uniquement au verdict final (salle 7).
 5. **Chaque indice sonore a un équivalent visuel** (le jury peut jouer sans son).
 6. N'animer que `transform` et `opacity`. Respecter `prefers-reduced-motion`.
 7. Événements **Pointer** (`pointerdown/move/up`) : souris et tactile unifiés.

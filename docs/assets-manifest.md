@@ -1,0 +1,152 @@
+# Manifeste des assets (contrat Web ↔ Multimédia)
+
+> Convention de nommage : `salleN_type_nom[_etat].ext` (minuscules, sans accent ni espace, cf. `.agents/rules/05-assets.md`).
+> - **Images** : `.webp` (fonds 1920×1080 ≤ 300 Ko, objets détourés transparents).
+> - **Sons** : `.webm` (Opus) + `.mp3` en secours (< 100 Ko pour les SFX).
+> - **Types** : `fond`, `obj`, `perso`, `ui`, `sfx`, `music`, `fx`.
+> - **Règle d'accessibilité** : chaque `sfx` d'indice doit être doublé d'un effet visuel (`fx`, animation CSS/Anime.js ou sous-titre).
+
+---
+
+## `public/assets/common/` (UI, personnages récurrents, sons communs)
+
+### Interface & personnages
+- `common_ui_carnet.webp` — Icône / couverture du Carnet du Bouffon
+- `common_ui_parchemin.webp` — Fond de modale document (lisible, fort contraste)
+- `common_ui_inventaire-slot.webp` — Emplacement d'objet dans la barre d'inventaire
+- `common_ui_bougie.webp` — Bougie du chrono (base + cire)
+- `common_ui_coeur-plein.webp` / `common_ui_coeur-vide.webp` — Cœurs de patience royale
+- `common_perso_rat-neutre.webp` / `common_perso_rat-indice.webp` — Compagnon rat (bulle d'indices)
+- `common_perso_bouffon.webp` — Portrait / silhouette du Bouffon
+
+### Polices (`public/assets/common/fonts/`)
+- Police médiévale/parchemin (`.woff2`) — titres et documents
+- Police sans-serif / serif très lisible (`.woff2`) — UI et textes longs
+
+### Audio commun
+- `common_music_theme.webm` / `.mp3` — Ambiance château (boucle douce)
+- `common_sfx_cloche.webm` / `.mp3` — Cloche du banquet (temps écoulé avant salle 7)
+- `common_sfx_page.webm` / `.mp3` — Ouverture / feuilletage du carnet
+- `common_sfx_ramasser.webm` / `.mp3` — Ramassage d'objet ou preuve
+- `common_sfx_rat.webm` / `.mp3` — Couinement du rat (indice)
+- `common_sfx_erreur.webm` / `.mp3` — Retour d'erreur générique
+
+---
+
+## `public/assets/salle1/` — L'office de service
+- `salle1_fond.webp` *(+ plans éventuels `salle1_fond_plan-avant.webp`)*
+- `salle1_obj_rat-mort.webp`
+- `salle1_obj_flacon.webp` / `salle1_obj_flacon_zoom.webp` *(poinçon croissant + III lisible)*
+- `salle1_obj_epices-sol.webp`
+- `salle1_obj_bon-leurre.webp` / `salle1_obj_bon-banquet.webp`
+- `salle1_obj_torchon.webp`
+- `salle1_obj_bocal-1.webp` … `salle1_obj_bocal-6.webp` *(six couvercles/symboles distincts)*
+- `salle1_obj_coffret.webp` / `salle1_obj_cadenas-bagues.webp`
+- `salle1_obj_tige.webp` / `salle1_obj_crochet.webp` / `salle1_obj_tige-crochet.webp`
+- `salle1_obj_seau-cuivre.webp`
+- `salle1_obj_cle-couloir.webp`
+- `salle1_sfx_bougie.webm` / `.mp3` — Crépitement discret *(doublé par halo lumineux)*
+- `salle1_sfx_fracas-seau.webm` / `.mp3` — Contact seau en cuivre *(doublé par secousse + flash)*
+- `salle1_sfx_cadenas.webm` / `.mp3` — Déclic du cadenas
+
+---
+
+## `public/assets/salle2/` — La cuisine
+- `salle2_fond.webp`
+- `salle2_perso_chef-dos.webp` / `salle2_perso_chef-alerte.webp` / `salle2_perso_chef-face.webp` / `salle2_perso_chef-colere.webp`
+- `salle2_perso_marmitons.webp`
+- `salle2_obj_tonneau.webp`
+- `salle2_obj_livre-recettes.webp` *(trois onglets : potage, tourte, hypocras)*
+- `salle2_obj_table-conversion.webp` *(Ave, Pater, Miserere)*
+- `salle2_obj_coffre-epices.webp`
+- `salle2_obj_registre-reserve.webp` *(preuve)*
+- `salle2_obj_plan-table.webp` *(cachet de cire rouge)*
+- `salle2_sfx_sifflotement.webm` / `.mp3` — Sifflotement du chef *(doublé par oscillation de la toque)*
+- `salle2_sfx_marmites.webm` / `.mp3` — Ambiance cuisine
+- `salle2_sfx_colere.webm` / `.mp3` — Chef qui chasse le Bouffon
+
+---
+
+## `public/assets/salle3/` — La salle des armes
+- `salle3_fond.webp`
+- `salle3_obj_bouclier-lion.webp`
+- `salle3_obj_bouclier-cerf.webp`
+- `salle3_obj_bouclier-tour.webp`
+- `salle3_obj_bouclier-corbeau.webp`
+- `salle3_obj_bouclier-sanglier.webp`
+- `salle3_obj_chaine-maillon.webp` / `salle3_obj_chaine-maillon_actif.webp`
+- `salle3_obj_coffre-connetable.webp`
+- `salle3_obj_heaume.webp` / `salle3_obj_ratelier.webp` / `salle3_obj_mannequin.webp` *(gags)*
+- `salle3_obj_registre-rondes.webp` *(preuve)*
+- `salle3_obj_cle-cachots.webp`
+- `salle3_obj_manivelle.webp`
+- `salle3_sfx_claquement.webm` / `.mp3` — Pivot d'un bouclier
+- `salle3_sfx_fracas-gag.webm` / `.mp3` — Heaume / armes
+
+---
+
+## `public/assets/salle4/` — Les cachots
+- `salle4_fond.webp`
+- `salle4_perso_apothicaire-prostre.webp` / `salle4_perso_apothicaire-amuse.webp` / `salle4_perso_apothicaire-rieur.webp`
+- `salle4_obj_registre-ecrou.webp`
+- `salle4_obj_crane.webp` / `salle4_obj_chapeau-garde.webp` / `salle4_obj_marionnette.webp`
+- `salle4_obj_schema-lunes.webp` *(phases de lune ↔ chiffres romains)*
+- `salle4_obj_graffiti-leurre.webp` *(VII – II – IX)*
+- `salle4_obj_billet.webp`
+- `salle4_ui_roue-exterieure.webp` / `salle4_ui_roue-interieure.webp`
+- `salle4_sfx_pas-garde.webm` / `.mp3` — Patrouille en haut de l'escalier *(doublé par onde/poussière/sous-titre)*
+- `salle4_sfx_rire.webm` / `.mp3` — Rire de l'Apothicaire
+
+---
+
+## `public/assets/salle5/` — Les couloirs et le boyau
+- `salle5_fond_galerie-arriere.webp` / `salle5_fond_galerie-avant.webp` *(parallaxe horizontale)*
+- `salle5_obj_portrait-roi.webp` *(calice débordant + pupilles mobiles)*
+- `salle5_obj_portrait-duc.webp` *(coupe vide, leurre)*
+- `salle5_obj_portrait-reine.webp` *(anneau d'argent)*
+- `salle5_obj_portrait-comtesse.webp` *(bague d'or, leurre)*
+- `salle5_obj_portrait-prince.webp` *(épée dégainée)*
+- `salle5_obj_engrenage.webp`
+- `salle5_fond_boyau-couche1.webp` … `salle5_fond_boyau-couche3.webp` *(perspective CSS)*
+- `salle5_obj_lambeau-bleu.webp` *(preuve)*
+- `salle5_obj_livre-comptes.webp` *(couvert de poudre d'or, preuve)*
+- `salle5_obj_tenture.webp`
+- `salle5_fx_poussiere.webp` *(double visuel du mur creux)*
+- `salle5_sfx_frappe-plein.webm` / `.mp3`
+- `salle5_sfx_frappe-creux.webm` / `.mp3` *(doublé par `salle5_fx_poussiere`)*
+- `salle5_sfx_grincement.webm` / `.mp3` / `salle5_sfx_tremblement.webm` / `.mp3`
+
+---
+
+## `public/assets/salle6/` — Le cabinet du Chambellan
+- `salle6_fond.webp`
+- `salle6_obj_tenture.webp`
+- `salle6_obj_decret.webp` *(daté 17/12, leurre)*
+- `salle6_obj_registre.webp` *(4 lignes, solde des gardes rayée)*
+- `salle6_obj_quittance-1.webp` … `salle6_obj_quittance-10.webp` *(8 valides + 2 pièges, sceaux distincts)*
+- `salle6_obj_balance-socle.webp` / `salle6_obj_balance-fleau.webp` / `salle6_obj_piece.webp`
+- `salle6_obj_coffret.webp` / `salle6_obj_cadenas-chiffres.webp`
+- `salle6_obj_sceau-or.webp` *(preuve)*
+- `salle6_obj_flacon-2.webp` *(pièce à conviction, bonus)*
+- `salle6_obj_ordre-requisition.webp` *(preuve)*
+- `salle6_perso_chambellan-sortie.webp` *(cape bleu roi déchirée)*
+- `salle6_sfx_pieces.webm` / `.mp3` — Pièces tombant sur la balance
+
+---
+
+## `public/assets/salle7/` — La salle de banquet (finale)
+- `salle7_fond.webp`
+- `salle7_obj_tablee.webp` / `salle7_obj_carafe.webp`
+- `salle7_perso_roi.webp`
+- `salle7_perso_maitre-queux.webp`
+- `salle7_perso_connetable.webp` *(anneau de clé vide)*
+- `salle7_perso_echanson.webp` *(tache de vin sur la manche)*
+- `salle7_perso_chambellan.webp` / `salle7_perso_chambellan-cape-dechiree.webp`
+- `salle7_ui_jauge-pirouette.webp`
+- `salle7_fx_pirouette.webp` / `salle7_fx_arrestation.webp`
+- `salle7_fond_fin-victoire.webp`
+- `salle7_fond_fin-roi-effondre.webp` *(défaite pirouette)*
+- `salle7_fond_fin-cachot.webp` *(défaite patience épuisée)*
+- `salle7_fond_fin-temps.webp` *(défaite temps écoulé)*
+- `salle7_music_banquet.webm` / `.mp3`
+- `salle7_sfx_objection.webm` / `.mp3` / `salle7_sfx_carafe.webm` / `.mp3`
