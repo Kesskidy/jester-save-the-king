@@ -1,0 +1,13 @@
+:root {
+  --color-night: #120c08;
+  --color-wood: #2b1a10;
+  --color-wood-light: #5a3a22;
+  --color-gold: #d9a441;
+  --color-parchment: #f0e0b8;
+  --color-ink: #2a1a0e;
+  --color-blood: #8c1c1c;
+
+  /* Les polices .woff2 du manifeste passeront devant ces polices de secours. */
+  --font-title: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --font-ui: 'Segoe UI', system-ui, sans-serif;
+}

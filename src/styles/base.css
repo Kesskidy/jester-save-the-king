@@ -1,0 +1,133 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-night);
+  color: var(--color-parchment);
+  font-family: var(--font-ui);
+}
+
+#app {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+}
+
+.stage {
+  position: relative;
+  width: min(100vw, calc(100dvh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+}
+
+.room {
+  position: absolute;
+  inset: 0;
+  outline: none;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.hotspot {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.hotspot-message,
+.stage-error {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  max-width: 90%;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  background: var(--color-parchment);
+  color: var(--color-ink);
+  font-size: 1.125rem;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.stage-error {
+  background: var(--color-blood);
+  color: var(--color-parchment);
+}
+
+.hotspot-message:empty,
+.stage-error:empty {
+  opacity: 0;
+}
+
+.room-nav {
+  position: absolute;
+  top: 2%;
+  left: 2%;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.room-nav button,
+.placeholder-solve {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-gold);
+  border-radius: 4px;
+  background: var(--color-wood);
+  color: var(--color-parchment);
+  cursor: pointer;
+}
+
+/* ?debug=1 : contour et nom de chaque zone cliquable */
+.debug .hotspot {
+  outline: 2px dashed #0ff;
+}
+
+.debug .hotspot::after {
+  content: attr(aria-label);
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: #000;
+  color: #0ff;
+  font-size: 0.75rem;
+}
+
+/* Salles vides provisoires */
+.placeholder-title {
+  margin: 10% 0 0;
+  font-family: var(--font-title);
+  text-align: center;
+}
+
+.placeholder-note {
+  text-align: center;
+}
+
+.room:has(> .placeholder-title) .hotspot {
+  border: 2px solid var(--color-gold);
+}
+
+.room:has(> .placeholder-title) .hotspot::before {
+  content: attr(aria-label);
+}
+
+.placeholder-solve {
+  position: absolute;
+  right: 2%;
+  bottom: 4%;
+}

@@ -25,12 +25,12 @@ Salles : **Mathéo 1, 3, 6** · **Nathanaël 2, 4, 5** · **salle 7 partagée**.
 ## J1 : le moteur
 
 **Mathéo (7)**, branche `engine-scenes`
-- [ ] `state.ts` : état du jeu et sauvegarde (1)
-- [ ] `scenes.ts` : chargement, transitions, retour arrière, préchargement (2)
-- [ ] `hotspots.ts` : zones cliquables en % (1)
-- [ ] `debug.ts` : `?salle=N` et `?debug=1`, avec un test de l'inventaire attendu par salle (1)
-- [ ] `assets.ts`, `motion.ts`, `styles/tokens.css` (1)
-- [ ] Les 7 salles vides (1)
+- [x] `state.ts` : état du jeu et sauvegarde (1)
+- [x] `scenes.ts` : chargement, transitions, retour arrière, préchargement (2)
+- [x] `hotspots.ts` : zones cliquables en % (1)
+- [x] `debug.ts` : `?salle=N` et `?debug=1`, avec un test de l'inventaire attendu par salle (1)
+- [x] `assets.ts`, `motion.ts`, `styles/tokens.css` (1)
+- [x] Les 7 salles vides (1)
 
 **Nathanaël (7)**, branche `engine-hud`
 - [ ] `inventory.ts` : objets à usage unique (1)
