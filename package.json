@@ -1,0 +1,23 @@
+{
+  "name": "jester-save-the-king",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "animejs": "^4.5.0",
+    "howler": "^2.2.4"
+  },
+  "devDependencies": {
+    "@types/howler": "^2.2.13",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}
