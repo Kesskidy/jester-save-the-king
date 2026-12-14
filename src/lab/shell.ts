@@ -1,0 +1,75 @@
+import './lab.css';
+import type { LabDemo } from '../engine/types';
+import { createBalanceS6Demo } from './demos/balance-s6';
+import { createCandleKeyS1Demo } from './demos/candle-key-s1';
+import { createChainsS3Demo } from './demos/chains-s3';
+import { createCrankTunnelS5Demo } from './demos/crank-tunnel-s5';
+import { createInventoryDndDemo } from './demos/inventory-dnd';
+import { createPuppetCaesarS4Demo } from './demos/puppet-caesar-s4';
+import { createStealthReflexDemo } from './demos/stealth-reflex-s2-s7';
+
+export function mountLabShell(container: HTMLElement): void {
+  const demos: LabDemo[] = [
+    createChainsS3Demo(),
+    createInventoryDndDemo(),
+    createCandleKeyS1Demo(),
+    createPuppetCaesarS4Demo(),
+    createCrankTunnelS5Demo(),
+    createBalanceS6Demo(),
+    createStealthReflexDemo(),
+  ];
+
+  container.innerHTML = `
+    <div class="lab-layout">
+      <header class="lab-topbar" role="tablist" aria-label="Prototypes mécaniques">
+        <span class="lab-brand">LAB MÉCANIQUES</span>
+      </header>
+      <main class="lab-stage-wrap">
+        <section class="lab-stage" data-slot="stage"></section>
+      </main>
+    </div>
+  `;
+
+  const topbar = container.querySelector<HTMLElement>('.lab-topbar');
+  const stage = container.querySelector<HTMLElement>('[data-slot="stage"]');
+  if (!topbar || !stage) return;
+
+  let activeDemo: LabDemo | null = null;
+  const tabButtons = new Map<string, HTMLButtonElement>();
+
+  function selectDemo(demo: LabDemo): void {
+    if (activeDemo?.id === demo.id) return;
+    activeDemo?.unmount();
+    stage!.innerHTML = '';
+
+    for (const [id, btn] of tabButtons) {
+      const isCurrent = id === demo.id;
+      btn.classList.toggle('is-active', isCurrent);
+      btn.setAttribute('aria-selected', String(isCurrent));
+    }
+
+    activeDemo = demo;
+    demo.mount(stage!);
+
+    const url = new URL(window.location.href);
+    url.searchParams.set('demo', demo.id);
+    window.history.replaceState(null, '', url.toString());
+  }
+
+  for (const demo of demos) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.role = 'tab';
+    btn.className = 'lab-tab';
+    btn.textContent = demo.label;
+    btn.addEventListener('click', () => selectDemo(demo));
+    topbar.appendChild(btn);
+    tabButtons.set(demo.id, btn);
+  }
+
+  const initialId = new URLSearchParams(window.location.search).get('demo');
+  const initialDemo = demos.find((d) => d.id === initialId) ?? demos[0];
+  if (initialDemo) {
+    selectDemo(initialDemo);
+  }
+}
