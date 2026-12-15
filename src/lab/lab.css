@@ -307,3 +307,41 @@ body,
 .s1-lock-btn { position: absolute; z-index: 3; width: 28px; height: 28px; margin: -14px 0 0 -14px; padding: 0; border: 2px solid #2a1c10; border-radius: 50%; background: #d9a441; color: #2a1c10; font-size: 12px; line-height: 1; cursor: pointer; }
 .s1-lock-btn:hover, .s1-lock-btn:focus-visible { background: #f4c766; outline: none; }
 .s1-strip span img { width: 30px; height: 30px; object-fit: contain; pointer-events: none; }
+
+/* Salle 2 : Maître Queux animé par maillage */
+.s2-cook { position: relative; flex: 1; min-height: 0; display: flex; background: radial-gradient(ellipse at 50% 90%, #3a2c20, #15110d 70%); }
+.s2-cook-canvas { flex: 1; width: 100%; height: 100%; min-height: 360px; display: block; }
+.s2-cook-debug { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 8px; width: 220px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: rgba(16, 19, 24, 0.88); font-size: 12px; }
+.s2-cook-debug label { display: flex; flex-direction: column; gap: 2px; }
+.s2-cook-debug output { float: right; color: var(--accent); }
+.s2-cook-debug .s2-cook-check { flex-direction: row; align-items: center; gap: 6px; }
+
+/* Salle 2 : cuisine, furtivité */
+.s2-chef { position: absolute; pointer-events: none; transform-origin: 50% 100%; }
+.s2-bubble { position: absolute; padding: 2px 10px; border-radius: 14px; background: #f0e0b8; color: #2a1a0e; font: 700 clamp(12px, 1.6vw, 22px) Georgia, serif; box-shadow: 0 2px 6px #0008; pointer-events: none; }
+.s2-bubble.is-quiet { background: #e63946; color: #fff; }
+.s2-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.2s; background: radial-gradient(ellipse at 10% 90%, transparent 20%, rgba(5, 3, 2, 0.6) 75%); }
+.s2-scene.is-hidden::after { opacity: 1; }
+.s2-hidden-tag { position: absolute; left: 1%; bottom: 31%; padding: 3px 8px; border-radius: 4px; background: #2d6a4f; color: #fff; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 2; }
+.s2-scene.is-hidden .s2-hidden-tag { opacity: 1; }
+.s2-alert { position: absolute; top: 3%; left: 50%; transform: translateX(-50%); z-index: 12; padding: 6px 16px; border-radius: 6px; background: #e63946; color: #fff; font: 700 clamp(13px, 1.5vw, 20px) Georgia, serif; box-shadow: 0 3px 10px #000a; }
+/* entre le chef (à gauche) et les objets (à droite) : les deux restent visibles */
+.s2-panel { position: absolute; z-index: 10; left: 31%; top: 12%; bottom: 4%; width: 39%; overflow: auto; padding: 20px 26px; background: #f0e0b8; color: #2a1a0e; border: 3px solid #7a5a32; border-radius: 6px; box-shadow: 0 6px 20px #000c; font: 18px / 1.5 Georgia, serif; }
+.s2-close { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1; }
+.s2-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-right: 40px; border-bottom: 2px solid #7a5a32; }
+.s2-tab { padding: 6px 10px; border: 2px solid #7a5a32; border-bottom: 0; border-radius: 6px 6px 0 0; background: #d9c49a; color: #2a1a0e; font: 600 15px Georgia, serif; cursor: pointer; }
+.s2-tab[aria-selected='true'] { background: #f7ebcc; }
+.s2-page h3 { margin: 10px 0 6px; }
+.s2-page ol, .s2-page ul { margin: 0; padding-left: 22px; }
+.s2-margin { margin: 14px 0 0; padding: 6px 10px; border-left: 3px solid #a4161a; color: #a4161a; font-style: italic; transform: rotate(-1.5deg); }
+.s2-dials { display: flex; gap: 18px; justify-content: center; margin: 10px 0 16px; }
+.s2-dial { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.s2-dial span { display: grid; place-items: center; width: 52px; height: 52px; border: 3px solid #5a3a22; border-radius: 8px; background: #e2d3ad; font: 700 28px Georgia, serif; }
+.s2-out { flex-direction: column; gap: 16px; display: flex; align-items: center; justify-content: center; }
+.s2-out[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .s2-scene::after, .s2-hidden-tag { transition: none; } }
+.s2-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; }
+.s2-door:not(.s1-hot) { pointer-events: none; } /* la porte ne devient la sortie qu'une fois le coffre vidé */
+/* chef : la zone cliquable est sous le canvas (qui laisse passer les clics) ; la surbrillance suit sa silhouette */
+.s2-chef-hit:not(.s1-hot) { pointer-events: none; }
+.s2-chef-hit.s1-hot:hover + .s2-chef, .s2-chef-hit.s1-hot:focus-visible + .s2-chef { filter: drop-shadow(0 0 6px #f4b942) brightness(1.1); }
