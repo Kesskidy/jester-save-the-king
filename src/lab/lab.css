@@ -264,8 +264,10 @@ body,
 @keyframes s1-glow {
   0%, 100% { opacity: 0.8; } 18% { opacity: 1; } 31% { opacity: 0.6; } 52% { opacity: 0.95; } 67% { opacity: 0.7; } 83% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .s1-dark::before, .s1-dark::after { animation: none; } }
-/* Le bougeoir remplace le curseur ; la mèche (43.5 % de la largeur, bord haut) suit le pointeur. */
-.s1-scene, .s1-scene > :not(.s1-zoom), .s1-scene > :not(.s1-zoom) * { cursor: none !important; }
+/* Le bougeoir remplace le curseur UNIQUEMENT dans la salle 1 (qui possède .s1-candle) ; la mèche suit le pointeur. */
+.s1-scene:has(.s1-candle),
+.s1-scene:has(.s1-candle) > :not(.s1-zoom),
+.s1-scene:has(.s1-candle) > :not(.s1-zoom) * { cursor: none !important; }
 .s1-candle { position: absolute; left: 0; top: 0; z-index: 9; width: 7cqw; margin-left: -3.05cqw; pointer-events: none; opacity: 0; }
 .s1-candle.is-lit { opacity: 1; }
 .s1-scene:has(.s1-zoom:not([hidden])) .s1-candle { display: none; }
@@ -342,7 +344,13 @@ body,
 
 /* Salle 2 : cuisine, furtivité */
 .s2-chef { position: absolute; pointer-events: none; transform-origin: 50% 100%; }
+.s2-chef-stage { inset: 0; width: 100%; height: 100%; isolation: isolate; }
+.s2-chef-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; opacity: 0; z-index: 0; }
+.s2-chef-video.is-under { opacity: 1; z-index: 1; }
+.s2-chef-video.is-active { opacity: 1; z-index: 2; }
+.s2-chef-video.is-soft { transition: opacity 85ms linear; }
 .s2-bubble { position: absolute; padding: 2px 10px; border-radius: 14px; background: #f0e0b8; color: #2a1a0e; font: 700 clamp(12px, 1.6vw, 22px) Georgia, serif; box-shadow: 0 2px 6px #0008; pointer-events: none; }
+.s2-bubble[hidden] { display: none; }
 .s2-bubble.is-quiet { background: #e63946; color: #fff; }
 .s2-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.2s; background: radial-gradient(ellipse at 10% 90%, transparent 20%, rgba(5, 3, 2, 0.6) 75%); }
 .s2-scene.is-hidden::after { opacity: 1; }

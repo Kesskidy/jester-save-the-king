@@ -1,6 +1,6 @@
 import { animate, type JSAnimation } from 'animejs';
 import { asset } from '../../engine/assets';
-import { motionDuration } from '../../engine/motion';
+import { motionDuration, prefersReducedMotion } from '../../engine/motion';
 import type { LabDemo } from '../../engine/types';
 import {
   checkCookingCode,
@@ -10,17 +10,35 @@ import {
   type CookingSortOrder,
   type MedievalTimeUnit,
 } from '../../puzzles/cooking';
-import { CHEF_TIMING, chefPhaseAt, isSpotted, pickBackTurnedSeconds, type ChefPhase } from '../../puzzles/stealth';
-import type { CookAnimator } from '../cook-animator';
-import { createChefRig } from '../chef-rig';
+import { isSpotted, pickBackTurnedSeconds, type ChefPhase } from '../../puzzles/stealth';
 import type { LayerBox } from './room1-layout';
 import { ROOM2_LAYOUT } from './room2-layout';
 
 // Salle 2 : entrer en douce dans la cuisine et lire le livre de recettes pendant que le Maître Queux a le dos tourné.
 type Panel = 'livre' | 'affiche' | 'coffre';
 type LayerName = keyof typeof ROOM2_LAYOUT;
+type ChefClip = 'working' | 'alert' | 'angry' | 'returning';
+type ChefState = 'working' | 'alert' | 'inspecting' | 'angry' | 'returning';
 
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const CHEF_VIDEO_SRC: Record<ChefClip, string> = {
+  working: asset('salle2/Cuisinier_1_working.webm'),
+  alert: asset('salle2/Cuisinier_2_alert.webm'),
+  angry: asset('salle2/Cuisinier_3_angry.webm'),
+  returning: asset('salle2/Cuisinier_4_return_working.webm'),
+};
+
+/** Instant où l'on coupe Cuisinier_2_alert.webm (le « ! » + son finissent à 1,52 s ; les 2,98 s suivantes sont silencieuses et figées) */
+const ALERT_CUT_AT_S = 2.05;
+/** Instant dans Cuisinier_3_angry.webm où le chef a fini de pivoter et regarde la cuisine (avant la colère) */
+const INSPECT_LOOKING_AT_S = 0.55;
+/** Instant dans Cuisinier_3_angry.webm où l'on met en pause face à la cuisine (silence + sans symbole rouge 💢) */
+const INSPECT_PAUSE_AT_S = 0.9;
+/** Temps pendant lequel il scrute la cuisine avant de repartir aux fourneaux si personne n'est vu (s) */
+const INSPECT_HOLD_S = 2.0;
+/** Début de Cuisinier_4_return_working.webm sans le symbole rouge 💢 (raccord exact avec INSPECT_PAUSE_AT_S) */
+const RETURN_CLEAN_START_S = 0.18;
+/** Instant dans Cuisinier_4_return_working.webm où il a de nouveau le dos tourné (s) */
+const RETURN_SAFE_AT_S = 0.55;
 
 const BOOK_TABS = [
   {
@@ -54,17 +72,23 @@ function boxStyle(b: LayerBox): string {
   return `left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%`;
 }
 
-// Canvas du chef : reprend le cadrage de createCookAnimator (image = 80 % de la largeur, 85 % de la hauteur, 3 % de marge en bas).
-function chefCanvasStyle(b: LayerBox): string {
-  const w = b.w / 0.8;
-  const h = b.h / 0.85;
-  return boxStyle({ x: b.x - (w - b.w) / 2, y: b.y - 0.12 * h, w, h });
+type VideoWithFrameCallback = HTMLVideoElement & {
+  requestVideoFrameCallback?: (cb: () => void) => number;
+};
+
+/** Attend que le navigateur ait effectivement peint une frame de la vidéo entrante avant de masquer la précédente. */
+function onNextVideoFrame(video: HTMLVideoElement, cb: () => void): void {
+  const v = video as VideoWithFrameCallback;
+  if (typeof v.requestVideoFrameCallback === 'function') {
+    v.requestVideoFrameCallback(() => cb());
+  } else {
+    requestAnimationFrame(() => requestAnimationFrame(cb));
+  }
 }
 
 export function createKitchenS2Demo(): LabDemo {
   let rootEl: HTMLElement | null = null;
   let rafId = 0;
-  let cook: CookAnimator | null = null;
   let cleanups: Array<() => void> = [];
   let anims: JSAnimation[] = [];
 
@@ -83,12 +107,26 @@ export function createKitchenS2Demo(): LabDemo {
     let running = true; // false : expulsé, ou coffre ouvert
     let won = false;
     let frozen = false; // triche : le chef ne se retourne plus
-    let backS = pickBackTurnedSeconds();
-    let t = 0;
-    let phase: ChefPhase | 'over' = 'back';
+    let muted = false; // audio des vidéos du chef (se déverrouille au 1er clic si bloqué au chargement)
+    let workDurationS = Math.max(5, pickBackTurnedSeconds() - ALERT_CUT_AT_S);
+    let workElapsedS = 0;
+    let inspectHoldElapsedS = 0;
+    let inspectPaused = false;
+    let clip: ChefClip = 'working';
+    let state: ChefState = 'working';
+    let phase: ChefPhase = 'back';
     let last = 0;
+    let transitionToken = 0;
+    let caughtTimer: number | null = null;
     const dials = [0, 0, 0];
     const inventory: string[] = [];
+
+    cleanups.push(() => {
+      if (caughtTimer !== null) {
+        window.clearTimeout(caughtTimer);
+        caughtTimer = null;
+      }
+    });
 
     const hot = (name: LayerName, label: string, open: Panel | 'hide'): string =>
       `<button type="button" class="s1-layer s1-hot" data-open="${open}" aria-label="${label}" style="${boxStyle(ROOM2_LAYOUT[name])}"><img src="${asset(`salle2/${name}.webp`)}" alt=""></button>`;
@@ -100,7 +138,7 @@ export function createKitchenS2Demo(): LabDemo {
       <div class="lab-hud">
         <span><strong>Salle 2 — La cuisine : lire le livre sans être vu</strong> <small data-slot="timer"></small></span>
         <div class="lab-hud-actions">
-          <label class="s2-check"><input type="checkbox" data-slot="bones"> Squelette</label>
+          <button type="button" class="lab-btn" data-action="mute">🔊 Son chef</button>
           <button type="button" class="lab-btn" data-action="turn">Retourner le chef</button>
           <button type="button" class="lab-btn" data-action="freeze">Figer le chef</button>
           <button type="button" class="lab-btn" data-action="reveal">Révéler le code</button>
@@ -118,7 +156,14 @@ export function createKitchenS2Demo(): LabDemo {
           ${hot('salle2_obj_coffre', 'Coffre à épices verrouillé', 'coffre')}
           ${deco('salle2_obj_mortier')}
           <button type="button" class="s1-layer s2-chef-hit" data-slot="chef-hit" aria-label="Le Maître Queux" aria-hidden="true" tabindex="-1" style="${boxStyle(chef)}"></button>
-          <canvas class="s2-chef" data-slot="chef" style="${chefCanvasStyle(chef)}" aria-label="Le Maître Queux"></canvas>
+          <!-- 4 vidéos WebM VP9 alpha empilées plein cadre 16:9 : préchargées pour des transitions 0 flash -->
+          <div class="s2-chef s2-chef-stage" data-slot="chef" aria-label="Le Maître Queux">
+            <video class="s2-chef-video is-active" data-clip="working" src="${CHEF_VIDEO_SRC.working}" loop muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
+            <video class="s2-chef-video" data-clip="alert" src="${CHEF_VIDEO_SRC.alert}" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
+            <video class="s2-chef-video" data-clip="angry" src="${CHEF_VIDEO_SRC.angry}" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
+            <video class="s2-chef-video" data-clip="returning" src="${CHEF_VIDEO_SRC.returning}" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
+          </div>
+          <!-- Double visuel discret du sifflotement quand il travaille dos tourné (les ! et colère sont déjà dans les vidéos) -->
           <div class="s2-bubble" data-slot="bubble" style="left:${chef.x + chef.w * 0.72}%;top:${chef.y - 3}%" aria-hidden="true">♪ ♫</div>
           ${hot('salle2_obj_tonneau', 'Se cacher derrière le tonneau (Espace)', 'hide')}
           <div class="s2-hidden-tag">Caché derrière le tonneau</div>
@@ -128,62 +173,226 @@ export function createKitchenS2Demo(): LabDemo {
         </div>
         <div class="s1-inventory" data-slot="inventory" aria-label="Inventaire"></div>
       </div>
-      <div class="lab-status" data-slot="status">Tu es entré par l'entrée de service, caché derrière le tonneau. Attends que le chef siffle dos tourné, puis va lire son livre.</div>
+      <div class="lab-status" data-slot="status">Tu es entré par l'entrée de service, caché derrière le tonneau. Attends que le chef travaille dos tourné, puis va lire son livre.</div>
     `;
 
     const $ = <T extends HTMLElement>(slot: string): T => root.querySelector<T>(`[data-slot="${slot}"]`)!;
     const scene = $('scene');
-    const canvas = $<HTMLCanvasElement>('chef');
     const bubble = $('bubble');
     const alertEl = $('alert');
     const panelEl = $('panel');
     const outEl = $('out');
     const timerEl = $('timer');
     const statusEl = $('status');
-    const bonesBox = $<HTMLInputElement>('bones');
+    const muteBtn = root.querySelector<HTMLButtonElement>('[data-action="mute"]');
+
+    const videos: Record<ChefClip, HTMLVideoElement> = {
+      working: root.querySelector<HTMLVideoElement>('video[data-clip="working"]')!,
+      alert: root.querySelector<HTMLVideoElement>('video[data-clip="alert"]')!,
+      angry: root.querySelector<HTMLVideoElement>('video[data-clip="angry"]')!,
+      returning: root.querySelector<HTMLVideoElement>('video[data-clip="returning"]')!,
+    };
+    const allVideos = Object.values(videos);
 
     function setStatus(msg: string, tone: 'neutral' | 'ok' | 'err' = 'neutral'): void {
       statusEl.textContent = msg;
       statusEl.className = `lab-status${tone === 'ok' ? ' is-ok' : tone === 'err' ? ' is-err' : ''}`;
     }
 
-    // les deux poses du chef doivent être chargées avant d'être déformées par le maillage
-    const imgDos = new Image();
-    const imgSurpris = new Image();
-    imgDos.src = asset('salle2/salle2_perso_chef-dos.webp');
-    imgSurpris.src = asset('salle2/salle2_perso_chef-surpris.webp');
-    void Promise.all([imgDos.decode(), imgSurpris.decode()]).then(() => {
-      if (rootEl !== root) return; // démontée entre-temps
-      cook = createChefRig(canvas, { image: imgDos });
-      if (phase === 'looking') cook.setImage(imgSurpris);
-      cook.showMesh(bonesBox.checked);
-    });
-
-    function showChef(p: ChefPhase): void {
-      alertEl.hidden = p === 'back';
-      if (p === 'back') {
-        cook?.setImage(imgDos);
-        cook?.setState('cooking');
-        bubble.textContent = '♪ ♫';
-      } else if (p === 'warning') {
-        cook?.setState('alert'); // arrêt net + sursaut : la toque oscille
-        bubble.textContent = '…';
-        alertEl.textContent = 'Le sifflement s’arrête… Cache-toi !';
-      } else {
-        cook?.setImage(imgSurpris);
-        bubble.textContent = '?!';
-        alertEl.textContent = 'Il se retourne !';
-        play(canvas, { scale: [1.06, 1], duration: 250 });
+    function applyMuteToVideos(): void {
+      for (const v of allVideos) {
+        v.muted = muted;
       }
-      bubble.classList.toggle('is-quiet', p !== 'back');
+      if (muteBtn) {
+        muteBtn.textContent = muted ? '🔇 Son chef' : '🔊 Son chef';
+      }
     }
 
-    function newCycle(): void {
-      t = 0;
-      backS = pickBackTurnedSeconds();
-      phase = 'back';
-      showChef('back');
+    /** Lance une vidéo avec repli muet automatique si le navigateur bloque l'autoplay sonore avant le 1er geste. */
+    function safePlay(v: HTMLVideoElement): void {
+      if (prefersReducedMotion()) {
+        v.pause();
+        return;
+      }
+      v.muted = muted;
+      const promise = v.play();
+      if (promise) {
+        void promise.catch(() => {
+          v.muted = true;
+          void v.play().catch(() => undefined);
+        });
+      }
     }
+
+    // Déverrouille l'audio dès la première interaction utilisateur si l'utilisateur n'a pas coupé le son
+    const unlockAudio = (): void => {
+      if (!muted) {
+        const active = videos[clip];
+        active.muted = false;
+      }
+    };
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
+    cleanups.push(
+      () => window.removeEventListener('pointerdown', unlockAudio),
+      () => window.removeEventListener('keydown', unlockAudio),
+    );
+
+    function syncVisualCues(): void {
+      bubble.hidden = state !== 'working';
+      if (state === 'working' || state === 'returning') {
+        alertEl.hidden = true;
+      } else if (state === 'alert') {
+        alertEl.hidden = false;
+        alertEl.textContent = 'Le chef s’arrête… Cache-toi vite derrière le tonneau !';
+      } else if (state === 'inspecting') {
+        alertEl.hidden = false;
+        alertEl.textContent = 'Il scrute la cuisine… Ne bouge pas !';
+      } else {
+        alertEl.hidden = false;
+        alertEl.textContent = '« HORS DE MA CUISINE ! »';
+      }
+    }
+
+    /**
+     * Enchaîne proprement vers la vidéo suivante sans flash noir/transparent :
+     * la vidéo sortante reste visible dessous jusqu'à la 1re frame réellement peinte de la vidéo entrante,
+     * puis est mise en pause et rembobinée à 0 en arrière-plan pour la boucle suivante.
+     */
+    function switchClip(next: ChefClip, nextState: ChefState, options: { startAt?: number; crossfade?: boolean } = {}): void {
+      const prevClip = clip;
+      const prevVideo = videos[prevClip];
+      const nextVideo = videos[next];
+      const token = ++transitionToken;
+
+      clip = next;
+      state = nextState;
+      if (nextState === 'working') phase = 'back';
+      else if (nextState === 'alert') phase = 'warning';
+      else if (nextState === 'inspecting') phase = (options.startAt ?? 0) >= INSPECT_LOOKING_AT_S ? 'looking' : 'warning';
+      else if (nextState === 'angry') phase = 'looking';
+      else phase = 'looking';
+
+      syncVisualCues();
+
+      const targetTime = options.startAt ?? 0;
+      if (Math.abs(nextVideo.currentTime - targetTime) > 0.04) {
+        try {
+          nextVideo.currentTime = targetTime;
+        } catch {
+          // métadonnées pas encore prêtes : repartira de 0
+        }
+      }
+
+      if (prevClip === next) {
+        nextVideo.classList.add('is-active');
+        safePlay(nextVideo);
+        return;
+      }
+
+      nextVideo.classList.toggle('is-soft', Boolean(options.crossfade));
+      // Nettoie tout autre clip qui aurait pu rester en transition interrompue
+      for (const [k, v] of Object.entries(videos) as Array<[ChefClip, HTMLVideoElement]>) {
+        if (k !== prevClip && k !== next) {
+          v.classList.remove('is-active', 'is-under', 'is-soft');
+          v.pause();
+        }
+      }
+      // Garde la vidéo précédente juste en dessous pendant 1 frame
+      prevVideo.classList.remove('is-active');
+      prevVideo.classList.add('is-under');
+
+      safePlay(nextVideo);
+
+      const finishSwap = (): void => {
+        if (token !== transitionToken || rootEl !== root) return;
+        nextVideo.classList.add('is-active');
+        const cleanupPrev = (): void => {
+          if (token !== transitionToken || rootEl !== root) return;
+          prevVideo.classList.remove('is-under', 'is-soft');
+          prevVideo.pause();
+          try {
+            prevVideo.currentTime = 0;
+          } catch {
+            // ignoré si non seekable
+          }
+        };
+        if (options.crossfade && !prefersReducedMotion()) {
+          window.setTimeout(cleanupPrev, 90);
+        } else {
+          requestAnimationFrame(cleanupPrev);
+        }
+      };
+
+      if (prefersReducedMotion()) {
+        finishSwap();
+      } else {
+        onNextVideoFrame(nextVideo, finishSwap);
+      }
+    }
+
+    function startWorkingCycle(): void {
+      workElapsedS = 0;
+      inspectHoldElapsedS = 0;
+      inspectPaused = false;
+      workDurationS = Math.max(5, pickBackTurnedSeconds() - ALERT_CUT_AT_S);
+      switchClip('working', 'working', { startAt: 0 });
+    }
+
+    function finishAlertAndInspect(): void {
+      if (state !== 'alert') return;
+      if (!running || won || frozen) {
+        startWorkingCycle();
+        return;
+      }
+      inspectHoldElapsedS = 0;
+      inspectPaused = false;
+      switchClip('angry', 'inspecting', { startAt: 0 });
+      if (hidden) setStatus('Il se retourne pour inspecter la cuisine… Ne bouge pas !');
+    }
+
+    // Chaînage exact à la fin de chaque clip :
+    // alert (coupé à ALERT_CUT_AT_S) → inspecting (tourne sans colère, pause 2 s) → returning (sans 💢) → working
+    // angry est joué UNIQUEMENT quand le joueur est repéré ou rate le code.
+    const onAlertEnded = (): void => {
+      finishAlertAndInspect();
+    };
+
+    const onAngryEnded = (): void => {
+      if (state === 'angry') {
+        // Fin de la colère : on fige sur la dernière image furieuse sous la modale d'expulsion
+        videos.angry.pause();
+      } else if (state === 'inspecting') {
+        switchClip('returning', 'returning', { startAt: RETURN_CLEAN_START_S });
+      }
+    };
+
+    const onReturningEnded = (): void => {
+      if (state !== 'returning') return;
+      startWorkingCycle();
+      if (hidden && running) setStatus('Il a de nouveau le dos tourné : c’est le moment !');
+    };
+
+    videos.alert.addEventListener('ended', onAlertEnded);
+    videos.angry.addEventListener('ended', onAngryEnded);
+    videos.returning.addEventListener('ended', onReturningEnded);
+    cleanups.push(
+      () => videos.alert.removeEventListener('ended', onAlertEnded),
+      () => videos.angry.removeEventListener('ended', onAngryEnded),
+      () => videos.returning.removeEventListener('ended', onReturningEnded),
+    );
+
+    // Pause / reprise propre si l'onglet passe en arrière-plan
+    const onVisibility = (): void => {
+      const active = videos[clip];
+      if (document.hidden) {
+        active.pause();
+      } else if ((running || won) && !inspectPaused) {
+        safePlay(active);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    cleanups.push(() => document.removeEventListener('visibilitychange', onVisibility));
 
     function renderPanel(): void {
       panelEl.hidden = panel === null;
@@ -236,8 +445,8 @@ export function createKitchenS2Demo(): LabDemo {
       hidden = false;
       panel = p;
       renderPanel();
-      setStatus('À découvert ! Lis vite, et file au tonneau (Espace) dès qu’il cesse de siffler.');
-      if (isSpotted(phase, hidden)) caught('Tu sors de ta cachette sous son nez !');
+      setStatus('À découvert ! Lis vite, et file au tonneau (Espace) dès que le « ! » apparaît.');
+      if (running && isSpotted(phase, hidden)) caught('Tu sors de ta cachette sous son nez !');
     }
 
     function hide(): void {
@@ -249,23 +458,44 @@ export function createKitchenS2Demo(): LabDemo {
     }
 
     function caught(reason: string): void {
+      if (!running) return;
       running = false;
       hidden = false;
       panel = null;
+      inspectPaused = false;
       renderPanel();
       order = order === 'asc' ? 'desc' : 'asc';
+      // Déclenche le vrai passage colère (symbole rouge 💢 + cri) uniquement quand le joueur est repéré
+      if (state === 'inspecting') {
+        state = 'angry';
+        syncVisualCues();
+        safePlay(videos.angry);
+      } else {
+        switchClip('angry', 'angry', { startAt: 0.25 });
+      }
       play(scene, { x: [0, -8, 8, -5, 0], duration: 350 });
-      outEl.innerHTML = `<p>« HORS DE MA CUISINE, saltimbanque ! »<br><small>${reason} Le Maître Queux te jette dehors… et griffonne rageusement dans la marge de son livre.</small></p>
-        <button type="button" class="lab-btn is-primary" data-action="return">Revenir discrètement par l'entrée de service</button>`;
-      outEl.hidden = false;
       setStatus(`Repéré ! ${reason}`, 'err');
+
+      // Laisse le temps au Maître Queux d'exploser de colère avant d'afficher l'écran d'expulsion
+      if (caughtTimer !== null) window.clearTimeout(caughtTimer);
+      caughtTimer = window.setTimeout(() => {
+        caughtTimer = null;
+        if (rootEl !== root || running || won) return;
+        outEl.innerHTML = `<p>« HORS DE MA CUISINE, saltimbanque ! »<br><small>${reason} Le Maître Queux te jette dehors… et griffonne rageusement dans la marge de son livre.</small></p>
+          <button type="button" class="lab-btn is-primary" data-action="return">Revenir discrètement par l'entrée de service</button>`;
+        outEl.hidden = false;
+      }, motionDuration(1800));
     }
 
     function comeBack(): void {
+      if (caughtTimer !== null) {
+        window.clearTimeout(caughtTimer);
+        caughtTimer = null;
+      }
       outEl.hidden = true;
       hidden = true;
       running = true;
-      newCycle();
+      startWorkingCycle();
       renderPanel();
       setStatus('De retour derrière le tonneau. Le chef a modifié quelque chose dans son livre…');
     }
@@ -274,13 +504,16 @@ export function createKitchenS2Demo(): LabDemo {
       if (checkCookingCode(dials, HYPOCRAS_STEPS, order)) {
         won = true;
         running = false;
-        showChef('back');
+        if (caughtTimer !== null) {
+          window.clearTimeout(caughtTimer);
+          caughtTimer = null;
+        }
+        startWorkingCycle();
         inventory.push('Registre de la réserve (preuve)', 'Plan de table officiel');
         renderInventory();
         renderPanel();
         // la porte de service devient la sortie, avec la même surbrillance que les autres objets
         const door = $('door');
-        // le chef devient survolable lui aussi, mais cliquer dessus ne fait rien
         for (const el of [door, $('chef-hit')]) {
           el.classList.add('s1-hot');
           el.removeAttribute('aria-hidden');
@@ -295,20 +528,67 @@ export function createKitchenS2Demo(): LabDemo {
     function frame(now: number): void {
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0; // onglet en arrière-plan = temps figé
       last = now;
+
       if (running && !frozen) {
-        t += dt;
-        const p = chefPhaseAt(t, backS);
-        if (p === 'over') {
-          newCycle();
-          if (hidden) setStatus('Il se remet dos tourné et siffle : c’est le moment !');
-        } else if (p !== phase) {
-          phase = p;
-          showChef(p);
-          if (p === 'looking' && hidden) setStatus('Il scrute la cuisine… Ne bouge pas.');
+        if (state === 'working') {
+          workElapsedS += dt;
+          if (workElapsedS >= workDurationS) {
+            switchClip('alert', 'alert', { startAt: 0, crossfade: true });
+            setStatus('Le chef s’arrête net… vite derrière le tonneau (Espace) !');
+          }
+        } else if (state === 'alert') {
+          if (videos.alert.currentTime >= ALERT_CUT_AT_S) {
+            finishAlertAndInspect();
+          }
+        } else if (state === 'inspecting') {
+          const isNowLooking = videos.angry.currentTime >= INSPECT_LOOKING_AT_S || prefersReducedMotion();
+          phase = isNowLooking ? 'looking' : 'warning';
+          if (isSpotted(phase, hidden)) {
+            caught('Il t’a vu fouiller sa cuisine.');
+          } else if (!inspectPaused && (videos.angry.currentTime >= INSPECT_PAUSE_AT_S || prefersReducedMotion())) {
+            // Il regarde la cuisine sans se mettre en colère : pause propre avant le retour au travail
+            inspectPaused = true;
+            inspectHoldElapsedS = 0;
+            videos.angry.pause();
+            try {
+              videos.angry.currentTime = INSPECT_PAUSE_AT_S;
+            } catch {
+              // ignoré
+            }
+          } else if (inspectPaused) {
+            inspectHoldElapsedS += dt;
+            if (inspectHoldElapsedS >= INSPECT_HOLD_S) {
+              inspectPaused = false;
+              switchClip('returning', 'returning', { startAt: RETURN_CLEAN_START_S });
+              if (hidden) setStatus('Il ne t’a pas vu et se remet aux fourneaux…');
+            }
+          }
+        } else if (state === 'returning') {
+          phase = videos.returning.currentTime >= RETURN_SAFE_AT_S ? 'back' : 'looking';
+          if (isSpotted(phase, hidden)) {
+            caught('Tu es sorti trop tôt : il te regardait encore !');
+          }
         }
-        if (isSpotted(phase, hidden)) caught('Il t’a vu fouiller sa cuisine.');
       }
-      timerEl.textContent = running ? `(debug : retournement dans ${Math.max(0, backS - t).toFixed(0)} s)` : '';
+
+      if (!running) {
+        timerEl.textContent = '';
+      } else if (frozen) {
+        timerEl.textContent = '(chef figé dos tourné)';
+      } else if (state === 'working') {
+        timerEl.textContent = `(alerte dans ${Math.max(0, workDurationS - workElapsedS).toFixed(0)} s)`;
+      } else if (state === 'alert') {
+        const rem = Math.max(0, ALERT_CUT_AT_S - videos.alert.currentTime);
+        timerEl.textContent = `(il se retourne dans ${rem.toFixed(1)} s !)`;
+      } else if (state === 'inspecting') {
+        const rem = inspectPaused ? Math.max(0, INSPECT_HOLD_S - inspectHoldElapsedS) : INSPECT_HOLD_S;
+        timerEl.textContent = `(il scrute la cuisine : ${rem.toFixed(1)} s)`;
+      } else if (state === 'returning') {
+        timerEl.textContent = '(il se retourne vers l’évier…)';
+      } else {
+        timerEl.textContent = '';
+      }
+
       rafId = requestAnimationFrame(frame);
     }
 
@@ -328,46 +608,59 @@ export function createKitchenS2Demo(): LabDemo {
       else if (action === 'submit') submit();
       else if (action === 'return') comeBack();
       else if (action === 'leave' && won) {
-        // dans le jeu : ctx.goTo('room3')
         outEl.innerHTML = '<p>Tu te faufiles hors de la cuisine, les preuves sous le bras…<br><small>Salle 3 (salle des armes) : à brancher ici</small></p>';
         outEl.hidden = false;
-      }
-      else if (action === 'turn' && running) { frozen = false; el.parentElement?.querySelector('[data-action="freeze"]')?.classList.remove('is-primary'); t = Math.max(t, backS - CHEF_TIMING.warningS); }
-      else if (action === 'freeze') {
+      } else if (action === 'mute') {
+        muted = !muted;
+        applyMuteToVideos();
+      } else if (action === 'turn' && running) {
+        frozen = false;
+        el.parentElement?.querySelector('[data-action="freeze"]')?.classList.remove('is-primary');
+        if (state === 'working') {
+          switchClip('alert', 'alert', { startAt: 0, crossfade: true });
+          setStatus('Le chef s’arrête net… vite derrière le tonneau (Espace) !');
+        }
+      } else if (action === 'freeze') {
         frozen = !frozen;
         el.classList.toggle('is-primary', frozen);
-        if (frozen && running) newCycle(); // figé dos tourné
+        if (frozen && running) startWorkingCycle();
         setStatus(frozen ? 'Triche : le chef reste dos tourné.' : 'Le chef reprend sa surveillance.');
       } else if (action === 'reveal') {
-        // triche de test : calculé au clic, jamais écrit dans le DOM à l'avance
         setStatus(`Triche : code actuel ${computeCookingCode(HYPOCRAS_STEPS, order).join(' – ')} (${order === 'asc' ? 'du plus court au plus long' : 'du plus long au plus court'}).`);
       } else if (action === 'open-chest' && !won) {
         computeCookingCode(HYPOCRAS_STEPS, order).forEach((d, i) => (dials[i] = d));
         outEl.hidden = true;
         submit();
-      }
-      else if (action === 'reset') { unmount(); mount(root); }
+      } else if (action === 'reset') { unmount(); mount(root); }
     };
+
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === 'Space' && running) { e.preventDefault(); hide(); }
       else if (e.key === 'Escape' && panel) { panel = null; renderPanel(); }
     };
-    const onBones = (): void => cook?.showMesh(bonesBox.checked);
-    bonesBox.addEventListener('change', onBones);
-    cleanups.push(() => bonesBox.removeEventListener('change', onBones));
+
     root.addEventListener('click', onClick);
     window.addEventListener('keydown', onKey);
-    cleanups.push(() => root.removeEventListener('click', onClick), () => window.removeEventListener('keydown', onKey));
+    cleanups.push(
+      () => root.removeEventListener('click', onClick),
+      () => window.removeEventListener('keydown', onKey),
+      () => {
+        for (const v of allVideos) {
+          v.pause();
+          v.removeAttribute('src');
+          v.load();
+        }
+      },
+    );
 
     renderInventory();
-    showChef('back');
+    applyMuteToVideos();
+    startWorkingCycle();
     rafId = requestAnimationFrame(frame);
   }
 
   function unmount(): void {
     cancelAnimationFrame(rafId);
-    cook?.destroy();
-    cook = null;
     for (const a of anims) a.pause();
     anims = [];
     for (const fn of cleanups) fn();
