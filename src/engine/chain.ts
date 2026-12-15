@@ -26,6 +26,12 @@ export interface ChainInstance {
   litLinks: number;
   /** Progression de rétraction/disparition : 0 = entière, 1 = disparue */
   retract: number;
+  /** Fixation de l'extrémité start (défaut true ; false = se décroche et tombe) */
+  pinStart?: boolean;
+  /** Fixation de l'extrémité end (défaut true ; false = se décroche et tombe) */
+  pinEnd?: boolean;
+  /** Opacité globale de la chaîne (0..1, utile pour fondre après la chute) */
+  opacity?: number;
 }
 
 export interface ChainSpriteSet {
@@ -129,8 +135,13 @@ export function stepVerletChain(
   const dt = Math.min(0.022, Math.max(0.001, dtSec));
   const dtSq = dt * dt;
 
+  const pinStart = chain.pinStart !== false;
+  const pinEnd = chain.pinEnd !== false;
+
   // 1. Intégration Verlet sur les nœuds libres
-  for (let i = 1; i < lastIdx; i += 1) {
+  const firstFree = pinStart ? 1 : 0;
+  const lastFree = pinEnd ? lastIdx - 1 : lastIdx;
+  for (let i = firstFree; i <= lastFree; i += 1) {
     const n = nodes[i];
     if (!n) continue;
     const vx = (n.x - n.oldX) * damping;
@@ -146,11 +157,11 @@ export function stepVerletChain(
   for (let iter = 0; iter < iterations; iter += 1) {
     const first = nodes[0];
     const last = nodes[lastIdx];
-    if (first) {
+    if (pinStart && first) {
       first.x = chain.start.x;
       first.y = chain.start.y;
     }
-    if (last) {
+    if (pinEnd && last) {
       last.x = chain.end.x;
       last.y = chain.end.y;
     }
@@ -166,8 +177,8 @@ export function stepVerletChain(
       if (dist < 0.0001) continue;
 
       const diff = (dist - segLen) / dist;
-      const aPinned = i === 0;
-      const bPinned = i + 1 === lastIdx;
+      const aPinned = pinStart && i === 0;
+      const bPinned = pinEnd && i + 1 === lastIdx;
 
       if (aPinned && bPinned) continue;
       if (aPinned) {
@@ -186,7 +197,7 @@ export function stepVerletChain(
     }
 
     // 3. Collisions sol & murs gauche/droite
-    for (let i = 1; i < lastIdx; i += 1) {
+    for (let i = firstFree; i <= lastFree; i += 1) {
       const n = nodes[i];
       if (!n) continue;
       if (Number.isFinite(floorY) && n.y > floorY) {
@@ -349,17 +360,21 @@ export function createChainCanvasRenderer(
       ctx.clearRect(0, 0, rect.width, rect.height);
 
       for (const chain of chains) {
+        const opacity = chain.opacity ?? 1;
+        if (opacity <= 0.01) continue;
+
         stepVerletChain(chain, dtSec, { floorY, minX, maxX });
         const samples = sampleVerletChainLinks(chain);
         const totalSegs = chain.nodes.length - 1;
 
-        if (chain.retract < 0.99) {
-          ctx.save();
+        ctx.save();
+        ctx.globalAlpha = opacity;
+
+        if (chain.retract < 0.99 && chain.pinEnd !== false) {
           ctx.fillStyle = '#4a5568';
           ctx.beginPath();
-          ctx.arc(chain.end.x, chain.end.y, 5, 0, Math.PI * 2);
+          ctx.arc(chain.end.x, chain.end.y, 4, 0, Math.PI * 2);
           ctx.fill();
-          ctx.restore();
         }
 
         // Deux passes : face d'abord, puis profil au-dessus pour un entrelacement réaliste
@@ -371,6 +386,8 @@ export function createChainCanvasRenderer(
             drawLink(ctx, sample, isLit);
           }
         }
+
+        ctx.restore();
       }
     }
 
@@ -398,10 +415,15 @@ export function createChainCanvasRenderer(
       if (!found) return;
       // Impulsion réaliste et lourde répartie sur les maillons du milieu
       const len = found.nodes.length;
-      for (let i = 1; i < len - 1; i += 1) {
+      const startI = found.pinStart === false ? 0 : 1;
+      const endI = found.pinEnd === false ? len - 1 : len - 2;
+      for (let i = startI; i <= endI; i += 1) {
         const n = found.nodes[i];
         if (!n) continue;
-        const weight = Math.sin((i / (len - 1)) * Math.PI);
+        const weight =
+          found.pinStart === false || found.pinEnd === false
+            ? 0.85
+            : Math.sin((i / (len - 1)) * Math.PI);
         n.oldX -= vx * weight * 0.012;
         n.oldY -= vy * weight * 0.012;
       }
