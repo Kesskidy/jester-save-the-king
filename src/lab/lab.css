@@ -402,3 +402,22 @@ body,
 .s1-vial { display: flex; align-items: center; gap: 24px; max-width: 640px; text-align: left; font: 18px / 1.5 Georgia, serif; }
 .s1-vial img { height: min(260px, 40dvh); }
 .s1-hallmark { font-size: 28px; color: #f4b942; letter-spacing: 2px; }
+
+/* Salle 3 : salle des armes (hover doré unifié S1/S2 + gags au premier plan devant les blasons) */
+.s3-shield img { transition: filter 120ms ease; }
+.s3-shield:hover img, .s3-shield:focus-visible img { filter: drop-shadow(0 0 6px #f4b942) brightness(1.1); }
+.s3-gag-hit { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; z-index: 5; }
+.s3-gag-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; z-index: 8; transition: filter 120ms ease; }
+.s3-chest-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; z-index: 7; transition: filter 120ms ease; }
+.s3-gag-hit:hover + .s3-gag-img, .s3-gag-hit:focus-visible + .s3-gag-img,
+.s3-gag-hit:hover + .s3-chest-img, .s3-gag-hit:focus-visible + .s3-chest-img { filter: drop-shadow(0 0 6px #f4b942) brightness(1.1); }
+.s3-lever { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; z-index: 4; transform: translate(-50%, -50%); }
+.s3-lever img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; transition: filter 120ms ease; }
+.s3-lever:hover img, .s3-lever:focus-visible img { filter: drop-shadow(0 0 6px #f4b942) brightness(1.1); }
+.s3-note-drop { position: absolute; z-index: 9; padding: 4px 8px; border: 1px solid #7a5a32; border-radius: 3px; background: #f0e0b8; color: #2a1a0e; font: 700 11px Georgia, serif; cursor: pointer; box-shadow: 0 3px 8px #0008; transition: filter 120ms ease; }
+.s3-note-drop:hover, .s3-note-drop:focus-visible { filter: drop-shadow(0 0 6px #f4b942) brightness(1.08); }
+.s3-note-drop[hidden] { display: none; }
+.s3-note-modal { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(8, 6, 4, 0.72); }
+.s3-note-modal[hidden] { display: none; }
+.s3-note-card { max-width: 360px; padding: 20px 24px; background: #f0e0b8; color: #2a1a0e; border: 3px solid #7a5a32; border-radius: 6px; box-shadow: 0 8px 24px #000c; font: 16px / 1.5 Georgia, serif; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .s3-shield img, .s3-gag-img, .s3-chest-img, .s3-note-drop { transition: none; } }
