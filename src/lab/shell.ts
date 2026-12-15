@@ -1,6 +1,7 @@
 import './lab.css';
 import type { LabDemo } from '../engine/types';
 import { createBalanceS6Demo } from './demos/balance-s6';
+import { createCellS4Demo } from './demos/cell-s4';
 import { createCandleKeyS1Demo } from './demos/candle-key-s1';
 import { createChainsS3Demo } from './demos/chains-s3';
 import { createCookS2Demo } from './demos/cook-s2';
@@ -16,6 +17,7 @@ export function mountLabShell(container: HTMLElement): void {
     createOfficeS1Demo(),
     createKitchenS2Demo(),
     createCookS2Demo(),
+    createCellS4Demo(),
     createChainsS3Demo(),
     createInventoryDndDemo(),
     createCandleKeyS1Demo(),
@@ -72,6 +74,12 @@ export function mountLabShell(container: HTMLElement): void {
     topbar.appendChild(btn);
     tabButtons.set(demo.id, btn);
   }
+
+  // une démo peut en ouvrir une autre (enchaînement des salles) : root.dispatchEvent(new CustomEvent('lab:goto', { detail: id, bubbles: true }))
+  stage.addEventListener('lab:goto', (e) => {
+    const next = demos.find((d) => d.id === (e as CustomEvent<string>).detail);
+    if (next) selectDemo(next);
+  });
 
   const initialId = new URLSearchParams(window.location.search).get('demo');
   const initialDemo = demos.find((d) => d.id === initialId) ?? demos[0];

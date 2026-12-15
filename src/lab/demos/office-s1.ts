@@ -1,4 +1,4 @@
-import { animate, type JSAnimation } from 'animejs';
+import { animate, createTimer, type JSAnimation } from 'animejs';
 import { asset } from '../../engine/assets';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
 import type { LabDemo } from '../../engine/types';
@@ -83,14 +83,16 @@ export function createOfficeS1Demo(): LabDemo {
           ${layer('salle1_obj_porte', 'Porte verrouillée')}
           ${layer('salle1_obj_coffret', 'Coffret à cadenas')}
           ${layer('salle1_obj_torchon', 'Torchon')}
-          ${layer('salle1_obj_flacon')}
+          ${layer('salle1_obj_flacon', 'Petit flacon vide, renversé')}
           ${[...ROOM1_JARS]
             .sort((a, b) => bottom(a) - bottom(b)) // le bocal le plus en avant passe au-dessus
             .map((j) => layer(jarName(j), `Bocal ${j.color}`))
             .join('')}
+          <div class="s1-dark" data-slot="dark" aria-hidden="true"></div>
+          <img class="s1-candle" data-slot="candle" src="${asset('salle1/salle1_obj_bougeoir.webp')}" alt="" aria-hidden="true">
           <div class="s1-zoom" data-slot="zoom" hidden></div>
           <div class="s1-exit" data-slot="exit" hidden>
-            <p>Le couloir de service, plongé dans le noir…<br><small>Salle 2 (cuisine) : à brancher ici</small></p>
+            <p>Le couloir de service, plongé dans le noir…<br><small>Une odeur de ragoût… la cuisine n'est pas loin.</small></p>
           </div>
         </div>
         <div class="s1-inventory" data-slot="inventory" aria-label="Inventaire"></div>
@@ -104,6 +106,21 @@ export function createOfficeS1Demo(): LabDemo {
     const statusEl = root.querySelector<HTMLElement>('[data-slot="status"]')!;
     const doorway = root.querySelector<HTMLElement>('[data-slot="doorway"]')!;
     const exitEl = root.querySelector<HTMLElement>('[data-slot="exit"]')!;
+    // Lueur de bougie : le pointeur (ou l'élément focalisé au clavier) éclaire un petit cercle.
+    const light = (x: number, y: number): void => {
+      const r = scene.getBoundingClientRect();
+      dark.style.transform = `translate(${x - r.left}px, ${y - r.top}px)`;
+      candle.style.transform = `translate(${x - r.left}px, ${y - r.top}px)`; // mèche sur le pointeur
+      candle.classList.add('is-lit');
+    };
+    const candle = root.querySelector<HTMLElement>('[data-slot="candle"]')!;
+    const dark = root.querySelector<HTMLElement>('[data-slot="dark"]')!;
+    listen(scene, 'pointermove', (e) => light(e.clientX, e.clientY));
+    listen(scene, 'pointerdown', (e) => light(e.clientX, e.clientY));
+    listen(scene, 'focusin', (e) => {
+      const b = (e.target as HTMLElement).getBoundingClientRect();
+      light(b.left + b.width / 2, b.top + b.height / 2);
+    });
     const hot = (name: LayerName): HTMLElement => scene.querySelector<HTMLElement>(`[data-layer="${name}"]`)!;
 
     function setStatus(msg: string, tone: 'neutral' | 'ok' | 'err' = 'neutral'): void {
@@ -113,8 +130,17 @@ export function createOfficeS1Demo(): LabDemo {
 
     function renderInventory(): void {
       inventoryEl.innerHTML = inventory.size
-        ? [...inventory].map((i) => `<span class="wire-card">${i}</span>`).join('')
+        ? [...inventory]
+            .map((i) => `<span class="wire-card s1-item">${itemIcon(i)}<span>${i}</span></span>`)
+            .join('')
         : '<small>Inventaire vide</small>';
+    }
+
+    function itemIcon(label: string): string {
+      if (label === 'Clé du couloir') return `<img src="${asset('salle1/salle1_obj_cle.webp')}" alt="">`;
+      if (label.startsWith('Flacon')) return `<img src="${asset('salle1/salle1_obj_flacon.webp')}" alt="">`;
+      if (label === 'Tige à crochet') return `<img class="is-rod" src="${asset('salle1/salle1_obj_tige-crochet.webp')}" alt="">`;
+      return '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="6" width="22" height="28" rx="2" fill="#e8d9b0" stroke="#7a5c2e" stroke-width="2"/><path d="M13 14h14M13 20h14M13 26h9" stroke="#7a5c2e" stroke-width="1.5"/></svg>';
     }
 
     function shake(el: Element): void {
@@ -136,6 +162,25 @@ export function createOfficeS1Demo(): LabDemo {
       play(panel, { opacity: [0, 1], scale: [0.92, 1], duration: 220 });
       return panel;
     }
+
+    // Flacon vide : poinçon gravé sur le verre (noté au carnet), puis gardé comme preuve (jamais consommé).
+    listen(hot('salle1_obj_flacon'), 'click', () => {
+      const panel = openZoom(`
+        <div class="s1-vial">
+          <img src="${asset('salle1/salle1_obj_flacon.webp')}" alt="Le flacon vide, retourné">
+          <p>Le flacon est vide, mais une odeur âcre traîne encore au fond.<br>Gravé sur le verre, un poinçon : <b class="s1-hallmark">☾ III</b><br><small>un croissant de lune et le chiffre trois.</small></p>
+        </div>
+        <button type="button" class="lab-btn is-primary" data-slot="take-vial">Prendre le flacon</button>`);
+      setStatus('Un poinçon sous le flacon : un croissant de lune et le chiffre III.');
+      panel.querySelector<HTMLElement>('[data-slot="take-vial"]')!.addEventListener('click', () => {
+        inventory.add('Flacon vide (preuve)');
+        inventory.add('Carnet : poinçon (croissant de lune, III)');
+        renderInventory();
+        hot('salle1_obj_flacon').hidden = true;
+        closeZoom();
+        setStatus('Flacon vide gardé comme preuve. Le poinçon (croissant de lune, III) est noté dans le carnet.', 'ok');
+      });
+    });
 
     // Torchon : le Bouffon le décroche et le pose sur le bord de la table, le bon apparaît en entier.
     let towelMoved = false;
@@ -331,20 +376,32 @@ export function createOfficeS1Demo(): LabDemo {
     // Sortie : on s'avance dans le noir. Dans le jeu, c'est ici qu'on appellera ctx.goTo('room2').
     function goToRoom2(): void {
       doorway.classList.add('is-leaving');
-      play(doorway, { scale: [1, 9], duration: 900, ease: 'inQuad' }).then(() => {
-        exitEl.hidden = false;
-        play(exitEl, { opacity: [0, 1], duration: 400 });
-        setStatus('Fin de la salle 1 (lab) : la transition vers la salle 2 se branchera ici. « Reset » pour rejouer.', 'ok');
-      });
+      play(doorway, { scale: [1, 9], duration: 900, ease: 'inQuad' })
+        .then(() => {
+          exitEl.hidden = false;
+          return play(exitEl, { opacity: [0, 1], duration: 400 });
+        })
+        .then(() => {
+          // le temps de lire la phrase du couloir (non raccourci par prefers-reduced-motion : c'est de la lecture)
+          const hold = createTimer({ duration: 1600 });
+          cleanups.push(() => hold.pause());
+          return hold;
+        })
+        .then(() => {
+          // dans le jeu : ctx.goTo('room2') ; dans le lab, le shell ouvre la démo de la cuisine
+          if (rootEl === root) root.dispatchEvent(new CustomEvent('lab:goto', { detail: 'kitchen-s2', bubbles: true }));
+        });
     }
     listen(doorway, 'click', () => {
       if (doorOpen && !doorway.classList.contains('is-leaving')) goToRoom2();
     });
 
     // Position de la clé gardée entre deux essais (et si on ferme le mini-jeu) : on la réaccroche là où elle est.
-    const FAR = 0.575; // fond de l'ombre, sous la porte
-    const THRESHOLD = 0.7; // seuil de la porte : au-delà, la clé est de notre côté
-    const keyPos = { x: 0.2 + Math.random() * 0.6, y: FAR + Math.random() * 0.03 };
+    // coordonnées en fraction de l'image salle1_fond_dessous-porte (16:9)
+    const FAR = 0.615; // fond de la fente, juste sous les planches (bas de porte ≈ 0,605)
+    const THRESHOLD = 0.735; // rebord de la marche : au-delà, la clé est de notre côté
+    const GAP_X = [0.17, 0.81] as const; // la fente entre les deux murs
+    const keyPos = { x: 0.22 + Math.random() * 0.5, y: FAR + Math.random() * 0.02 };
 
     function startKeyGame(): void {
       const panel = openZoom(`
@@ -356,6 +413,13 @@ export function createOfficeS1Demo(): LabDemo {
       const ctx = canvas.getContext('2d')!;
       let w = 0;
       let h = 0;
+      // rectangle de l'image dans le canvas (contenue, centrée)
+      let ox = 0;
+      let oy = 0;
+      let iw = 0;
+      let ih = 0;
+      const X = (u: number): number => ox + u * iw;
+      const Y = (v: number): number => oy + v * ih;
       const key = keyPos;
       const tip = { x: 0.5, y: 0.85 };
       let phase: 'aim' | 'pull' | 'won' = 'aim';
@@ -367,14 +431,18 @@ export function createOfficeS1Demo(): LabDemo {
       const keyScale = (y: number): number => 0.22 + ((y - FAR) / (1 - FAR)) * 1.1;
 
       const resize = (): void => {
-        const r = canvas.getBoundingClientRect();
+        // taille de mise en page, sans le zoom d'ouverture du panneau (getBoundingClientRect le compterait)
         const dpr = window.devicePixelRatio || 1;
-        w = r.width;
-        h = r.height;
+        w = canvas.clientWidth;
+        h = canvas.clientHeight;
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        buildLayers();
+        const s = Math.min(w / 16, h / 9);
+        iw = s * 16;
+        ih = s * 9;
+        ox = (w - iw) / 2;
+        oy = (h - ih) / 2;
       };
       const ro = new ResizeObserver(resize);
       ro.observe(canvas);
@@ -382,13 +450,13 @@ export function createOfficeS1Demo(): LabDemo {
 
       const pos = (e: PointerEvent): { x: number; y: number } => {
         const r = canvas.getBoundingClientRect();
-        return {
-          x: Math.min(0.97, Math.max(0.03, (e.clientX - r.left) / r.width)),
-          y: Math.min(0.97, Math.max(FAR - 0.01, (e.clientY - r.top) / r.height)), // le crochet ne traverse pas le bois
-        };
+        const k = w / r.width; // ramène le pointeur dans l'unité du dessin (même si le panneau est encore en train de zoomer)
+        const y = Math.min(0.97, Math.max(FAR - 0.01, ((e.clientY - r.top) * k - oy) / ih)); // le crochet ne traverse pas le bois
+        const [x0, x1] = y < THRESHOLD ? GAP_X : [0.03, 0.97]; // ni les murs de la fente
+        return { x: Math.min(x1, Math.max(x0, ((e.clientX - r.left) * k - ox) / iw)), y };
       };
       // distance en pixels entre le bout du crochet et l'anneau de la clé
-      const reach = (): number => Math.hypot((tip.x - key.x) * w, (tip.y - key.y) * h);
+      const reach = (): number => Math.hypot((tip.x - key.x) * iw, (tip.y - key.y) * ih);
 
       function drop(msg: string): void {
         phase = 'aim';
@@ -406,8 +474,10 @@ export function createOfficeS1Demo(): LabDemo {
         if (phase !== 'pull') return;
         const dy = p.y - last.y;
         const dt = e.timeStamp - last.t;
-        tension = dt > 0 ? Math.max(0, dy) / (dt / 1000) : tension;
-        if (dy > 0 && keySlips(dy, dt)) {
+        // vitesse mesurée sur au moins 30 ms : deux événements très rapprochés ne doivent pas faire décrocher la clé
+        const sampled = dt >= 30;
+        if (sampled) tension = Math.max(0, dy) / (dt / 1000);
+        if (sampled && dy > 0 && keySlips(dy, dt)) {
           // trop brusque : la clé se décroche et reste là où elle est
           flash = 1;
           canvas.releasePointerCapture(e.pointerId);
@@ -419,7 +489,7 @@ export function createOfficeS1Demo(): LabDemo {
           key.y = p.y;
           tip.y = p.y;
         }
-        last = { y: key.y, t: e.timeStamp };
+        if (sampled) last = { y: key.y, t: e.timeStamp };
         if (key.y > 0.9) win();
       });
 
@@ -458,171 +528,38 @@ export function createOfficeS1Demo(): LabDemo {
         play(hot('salle1_obj_porte'), { scale: [1, 1.03, 1], duration: 500, delay: 700 }).then(closeZoom);
       }
 
-      // --- Décor du mini-jeu, dans la DA du fond (aplats + contour d'encre noire). Dessiné une fois par taille. ---
-      const INK = '#16110d';
-      const back = document.createElement('canvas'); // sol des deux côtés
-      const door = document.createElement('canvas'); // la porte, posée par-dessus la clé
-      const keyImg = new Image(); // clé dessinée par l'équipe Mul
-      keyImg.src = asset('salle1/salle1_obj_cle.webp');
-
-      function seeded(seed: number): () => number {
-        let s = seed;
-        return () => {
-          s = (s + 0x6d2b79f5) | 0;
-          let r = Math.imul(s ^ (s >>> 15), 1 | s);
-          r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
-          return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
-        };
-      }
-
-      function layer(c: HTMLCanvasElement): CanvasRenderingContext2D {
-        const dpr = window.devicePixelRatio || 1;
-        c.width = Math.round(w * dpr);
-        c.height = Math.round(h * dpr);
-        const g = c.getContext('2d')!;
-        g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        g.lineJoin = 'round';
-        g.lineCap = 'round';
-        return g;
-      }
-
-      function poly(g: CanvasRenderingContext2D, pts: Array<[number, number]>): void {
-        g.beginPath();
-        pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-        g.closePath();
-      }
-
-      // une rangée de dalles irrégulières entre y0 et y1, joints d'encre, reflets et fissures
-      function slabRow(g: CanvasRenderingContext2D, rnd: () => number, y0: number, y1: number, dark: number): void {
-        const rh = y1 - y0;
-        // joints partagés entre dalles voisines, chacun avec sa propre inclinaison (dalles de pierre, pas des briques)
-        const joints: Array<[number, number]> = [];
-        for (let x = -rnd() * w * 0.25; ; x += w * (0.24 + rnd() * 0.22) * Math.max(0.5, rh / (h * 0.15))) {
-          joints.push([x, x + (rnd() - 0.35) * rh * 0.9]);
-          if (x > w * 1.1) break; // la dernière dalle déborde toujours à droite
-        }
-        for (let i = 0; i + 1 < joints.length; i++) {
-          const [t0, b0] = joints[i]!;
-          const [t1, b1] = joints[i + 1]!;
-          const j = (): number => (rnd() - 0.5) * rh * 0.08;
-          const pts: Array<[number, number]> = [
-            [t0 + 3, y0 + 3 + j()], [t1 - 3, y0 + 3 + j()], [b1 - 3, y1 - 3 + j()], [b0 + 3, y1 - 3 + j()],
-          ];
-          const l = Math.round((96 + rnd() * 14) * dark);
-          g.fillStyle = `rgb(${l},${l - 1},${l - 6})`;
-          poly(g, pts);
-          g.fill();
-          g.strokeStyle = INK;
-          g.lineWidth = Math.max(1.2, 3.5 * dark);
-          g.stroke();
-          const sw = t1 - t0;
-          // aplat plus clair en biais, comme les reflets du fond
-          g.fillStyle = `rgba(205,200,185,${0.08 * dark})`;
-          poly(g, [[t0 + sw * 0.15, y0 + rh * 0.25], [t0 + sw * 0.6, y0 + rh * 0.2], [t0 + sw * 0.45, y1 - rh * 0.3], [t0 + sw * 0.05, y1 - rh * 0.25]]);
-          g.fill();
-          g.strokeStyle = `rgba(200,195,180,${0.22 * dark})`;
-          g.lineWidth = 2;
-          g.beginPath(); g.moveTo(t0 + 12, y0 + 7); g.lineTo(t0 + sw * 0.45, y0 + 7); g.stroke();
-          // fissures : petits traits d'encre brisés
-          for (let c = 0; c < 2; c++) {
-            if (rnd() < 0.45) continue;
-            g.strokeStyle = INK;
-            g.lineWidth = Math.max(1, 2 * dark);
-            let cx = t0 + sw * (0.2 + rnd() * 0.5);
-            let cy = y0 + rh * (0.25 + rnd() * 0.5);
-            g.beginPath(); g.moveTo(cx, cy);
-            for (let k = 0; k < 3; k++) { cx += sw * (0.04 + rnd() * 0.06); cy += (rnd() - 0.5) * rh * 0.12; g.lineTo(cx, cy); }
-            g.stroke();
-          }
-        }
-      }
-
-      function buildLayers(): void {
-        if (!w || !h) return;
-        const rnd = seeded(7);
-        const doorBottom = h * (FAR - 0.03);
-
-        // --- sol : l'autre côté (sous la porte), puis le nôtre
-        let g = layer(back);
-        g.fillStyle = '#26221d';
-        g.fillRect(0, 0, w, h);
-        slabRow(g, rnd, doorBottom - h * 0.02, h * (FAR + 0.04), 0.35);
-        slabRow(g, rnd, h * (FAR + 0.04), h * (THRESHOLD - 0.01), 0.5);
-        // obscurité sous la porte : noir au fond, s'éclaircit vers nous
-        const under = g.createLinearGradient(0, doorBottom, 0, h * THRESHOLD);
-        under.addColorStop(0, 'rgba(0,0,0,.97)');
-        under.addColorStop(0.6, 'rgba(0,0,0,.85)');
-        under.addColorStop(1, 'rgba(0,0,0,.55)');
-        g.fillStyle = under;
-        g.fillRect(0, doorBottom - 4, w, h * THRESHOLD - doorBottom + 4);
-        // notre sol : rangées de plus en plus hautes (perspective)
-        let y = h * THRESHOLD;
-        for (const k of [0.12, 0.19]) { slabRow(g, rnd, y, y + h * k, 1); y += h * k; }
-        // ombre portée de la porte sur notre sol
-        const shade = g.createLinearGradient(0, h * THRESHOLD, 0, h * (THRESHOLD + 0.1));
-        shade.addColorStop(0, 'rgba(0,0,0,.6)');
-        shade.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = shade;
-        g.fillRect(0, h * THRESHOLD, w, h * 0.1);
-
-        // --- porte : planches brunes, bas irrégulier, veinures claires et sombres
-        g = layer(door);
-        g.clearRect(0, 0, w, h);
-        let x = -w * 0.03;
-        while (x < w) {
-          const pw = w * (0.13 + rnd() * 0.06);
-          const bottom = doorBottom + (rnd() - 0.5) * h * 0.025;
-          const r = Math.min(10, pw * 0.15);
-          g.beginPath();
-          g.moveTo(x + 2, -10);
-          g.lineTo(x + 2, bottom - r);
-          g.quadraticCurveTo(x + 2, bottom, x + 2 + r, bottom + (rnd() - 0.5) * 4);
-          g.lineTo(x + pw - 2 - r, bottom + (rnd() - 0.5) * 4);
-          g.quadraticCurveTo(x + pw - 2, bottom, x + pw - 2, bottom - r);
-          g.lineTo(x + pw - 2, -10);
-          g.closePath();
-          const hue = rnd();
-          g.fillStyle = `rgb(${Math.round(150 + hue * 25)},${Math.round(92 + hue * 15)},${Math.round(50 + hue * 8)})`;
-          g.fill();
-          g.strokeStyle = INK;
-          g.lineWidth = 4;
-          g.stroke();
-          // veinures : longues lignes claires et sombres qui ondulent, comme sur le fond
-          for (let v = 0; v < 3; v++) {
-            const vx = x + pw * (0.2 + rnd() * 0.6);
-            const len = bottom * (0.5 + rnd() * 0.45);
-            g.strokeStyle = v === 0 ? 'rgba(232,170,110,.55)' : 'rgba(70,38,18,.6)';
-            g.lineWidth = v === 0 ? 3 : 2;
-            g.beginPath();
-            g.moveTo(vx, bottom - len);
-            g.bezierCurveTo(vx + pw * 0.08, bottom - len * 0.6, vx - pw * 0.08, bottom - len * 0.3, vx + (rnd() - 0.5) * pw * 0.1, bottom - 12);
-            g.stroke();
-          }
-          // ombre en bas de planche
-          g.fillStyle = 'rgba(40,20,8,.35)';
-          g.fillRect(x + 4, bottom - h * 0.03, pw - 8, h * 0.02);
-          x += pw;
-        }
-
-      }
+      // --- Décor du mini-jeu : dessous de porte dessiné par l'équipe Mul. Le calque « avant » (planches + murs)
+      // est posé par-dessus la clé : elle disparaît sous le bois quand elle est au fond.
+      const loadImg = (name: string): HTMLImageElement => {
+        const img = new Image();
+        img.src = asset(`salle1/${name}.webp`);
+        return img;
+      };
+      const bgImg = loadImg('salle1_fond_dessous-porte');
+      const frontImg = loadImg('salle1_fond_dessous-porte_avant');
+      const rodImg = loadImg('salle1_obj_tige-crochet');
+      const keyImg = loadImg('salle1_obj_cle'); // anneau en haut à droite, centre du trou à (79 %, 28 %) de l'image
+      const KEY_W = 0.1; // largeur de la clé en fraction de l'image, à l'échelle 1
 
       const drawKey = (x: number, y: number, scale: number, alpha: number): void => {
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.translate(x * w, y * h);
+        ctx.translate(X(x), Y(y));
         ctx.scale(scale, scale);
+        const kw = KEY_W * iw;
+        const kh = keyImg.naturalWidth ? (kw * keyImg.naturalHeight) / keyImg.naturalWidth : kw / 1.9;
         // ombre de contact : la clé repose sur la dalle
         ctx.fillStyle = 'rgba(0,0,0,.45)';
-        ctx.beginPath(); ctx.ellipse(28, 9, 38, 6, -0.12, 0, Math.PI * 2); ctx.fill();
-        ctx.rotate(-0.12); // posée un peu de travers
-        // origine = centre de l'anneau (point d'accroche) ; l'anneau occupe ~17,5 % de la largeur de l'image
-        if (keyImg.complete) ctx.drawImage(keyImg, -14, -13.5, 80, 27);
+        ctx.beginPath(); ctx.ellipse(-0.3 * kw, 0.42 * kh, 0.5 * kw, 0.09 * kw, -0.35, 0, Math.PI * 2); ctx.fill();
+        // origine = centre de l'anneau (point d'accroche du crochet)
+        if (keyImg.complete) ctx.drawImage(keyImg, -0.79 * kw, -0.28 * kh, kw, kh);
         ctx.restore();
       };
 
       const draw = (t: number): void => {
-        ctx.clearRect(0, 0, w, h);
-        ctx.drawImage(back, 0, 0, w, h);
+        ctx.fillStyle = '#120d0a'; // bandes autour de l'image si le panneau n'est pas en 16:9
+        ctx.fillRect(0, 0, w, h);
+        if (bgImg.complete) ctx.drawImage(bgImg, ox, oy, iw, ih);
 
         // la clé : presque invisible au fond, un faible éclat de temps en temps, nette quand le crochet la frôle
         const far = key.y < THRESHOLD;
@@ -632,21 +569,19 @@ export function createOfficeS1Demo(): LabDemo {
         drawKey(key.x, key.y, keyScale(key.y), phase === 'pull' || !far ? 1 : Math.min(1, glint + near + depth * 0.5));
 
         // la porte, posée par-dessus : seule une fente laisse voir dessous
-        ctx.drawImage(door, 0, 0, w, h);
+        if (frontImg.complete) ctx.drawImage(frontImg, ox, oy, iw, ih);
 
-        // la tige en fer, contour d'encre, crochet au bout
-        const rod = (lw: number, color: string): void => {
-          ctx.strokeStyle = color;
-          ctx.lineWidth = lw;
-          ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(w * 0.5, h * 1.05); ctx.lineTo(tip.x * w, tip.y * h); ctx.stroke();
-          ctx.beginPath(); ctx.arc(tip.x * w + 6, tip.y * h, 6, Math.PI, Math.PI * 2.4); ctx.stroke();
-        };
-        rod(8, INK);
-        rod(4, '#6f6b66');
-        ctx.globalAlpha = 0.6;
-        rod(1.2, '#c9c4ba');
-        ctx.globalAlpha = 1;
+        // la tige (asset) : le coude du crochet sur `tip`, le manche part vers le bas, hors champ
+        if (rodImg.complete && rodImg.naturalWidth) {
+          const rh = 0.1 * ih; // épaisseur du sprite (manche ≈ 25 % de cette hauteur)
+          const rl = (rh * rodImg.naturalWidth) / rodImg.naturalHeight;
+          ctx.save();
+          ctx.translate(X(tip.x), Y(tip.y));
+          ctx.rotate(Math.atan2(Y(tip.y) - Y(1.05), X(tip.x) - X(0.5)));
+          ctx.scale(1, -1); // le crochet se recourbe vers la droite
+          ctx.drawImage(rodImg, -0.982 * rl, -0.385 * rh, rl, rh); // coude du crochet à (98,2 %, 38,5 %) de l'image
+          ctx.restore();
+        }
 
         // jauge de tension pendant la traction
         if (phase === 'pull') {
