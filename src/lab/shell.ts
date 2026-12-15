@@ -5,11 +5,13 @@ import { createCandleKeyS1Demo } from './demos/candle-key-s1';
 import { createChainsS3Demo } from './demos/chains-s3';
 import { createCrankTunnelS5Demo } from './demos/crank-tunnel-s5';
 import { createInventoryDndDemo } from './demos/inventory-dnd';
+import { createOfficeS1Demo } from './demos/office-s1';
 import { createPuppetCaesarS4Demo } from './demos/puppet-caesar-s4';
 import { createStealthReflexDemo } from './demos/stealth-reflex-s2-s7';
 
 export function mountLabShell(container: HTMLElement): void {
   const demos: LabDemo[] = [
+    createOfficeS1Demo(),
     createChainsS3Demo(),
     createInventoryDndDemo(),
     createCandleKeyS1Demo(),
