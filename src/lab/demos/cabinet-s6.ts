@@ -3,49 +3,23 @@ import { asset } from '../../engine/assets';
 import { makeDraggable, type DraggableHandle } from '../../engine/drag';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
 import type { LabDemo } from '../../engine/types';
-import {
-  auditGaps,
-  checkAuditCode,
-  isDecreeDateLure,
-  isReceiptValidForEntry,
-  placedTotals,
-  ROOM6_LEDGER,
-  ROOM6_RECEIPTS,
-  type AuditCategoryId,
-} from '../../puzzles/audit';
+import { checkCoffer, dealCoins, FAKE_WEIGHT, weigh, WEIGHINGS_PER_TRY } from '../../puzzles/coins';
 import { bindPlaceholders } from './cell-s4';
 import type { LayerBox } from './room1-layout';
-import {
-  AUDIT_WEEK_LABEL,
-  DECREE_HTML,
-  LEDGER_BOOK_HTML,
-  LINE_SEAL,
-  ORDER_HTML,
-  RAT_HINTS,
-  RECEIPT_TEXT,
-  ROOM6_LAYOUT,
-  SEAL_GLYPHS,
-  START_EVIDENCE,
-  type SealId,
-} from './room6-data';
+import { COIN_NUMERALS, DECREE_HTML, LEDGER_BOOK_HTML, ORDER_HTML, RAT_HINTS, ROOM6_LAYOUT, START_EVIDENCE } from './room6-data';
 
-const SEAL_NAMES: Record<SealId, string> = {
-  tonneau: 'tonneau',
-  hallebarde: 'hallebarde',
-  flamme: 'flamme',
-  enclume: 'enclume',
-  'faux-sceau': 'goutte',
-};
-const MAX_COINS = 12;
+type Zone = 'desk' | 'left' | 'right' | 'slot0' | 'slot1' | 'slot2';
+const SLOTS = ['slot0', 'slot1', 'slot2'] as const;
+/** Patine de chaque pièce (teinte), indépendante de son poids : elle sert seulement à la suivre. */
+/** Bras de levier du fléau : distance pivot → crochet, en fraction de la largeur de l'image du fléau. */
+const HOOK_ARM = 1053 / 2270;
+const PATINA = [0, -6, -11, -3, -14, -8, -1, -16];
 
 const box = (b: LayerBox): string => `left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%`;
 const art = (name: string, cls: string): string =>
   `<img class="${cls}" data-art="${name}" src="${asset(`salle6/${name}.webp`)}" alt="">`;
-const seal = (id: SealId): string =>
-  `<svg class="s6-seal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.5"/><g>${SEAL_GLYPHS[id]}</g></svg>`;
 const PARCHMENT =
   '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="6" width="22" height="28" rx="2" fill="#e8d9b0" stroke="#7a5c2e" stroke-width="2"/><path d="M13 14h14M13 20h14M13 26h9" stroke="#7a5c2e" stroke-width="1.5"/></svg>';
-
 export function createCabinetS6Demo(): LabDemo {
   let rootEl: HTMLElement | null = null;
   let cleanups: (() => void)[] = [];
@@ -67,16 +41,18 @@ export function createCabinetS6Demo(): LabDemo {
 
   function mount(root: HTMLElement): void {
     rootEl = root;
-    const placements = new Map<string, AuditCategoryId>();
-    const digits = [0, 0, 0];
+    const weights = dealCoins(); // poids gardés en mémoire uniquement, jamais dans le DOM
+    const loc: (Zone | 'gone')[] = weights.map(() => 'desk');
     const inventory: string[] = [...START_EVIDENCE, 'Carnet : poinçon (croissant de lune, III)', 'Carnet : message décodé'];
-    let activeLine: AuditCategoryId = 'vins';
-    let selected: string | null = null;
+    let weighingsLeft = WEIGHINGS_PER_TRY;
+    let selectedCoin: number | null = null;
+    let tokens: HTMLElement[] = [];
+    let dragMoved = false;
+    let checking = false;
     let curtainOpen = false;
     let boxOpen = false;
     let rewardsTaken = false;
     let hintTier = 0;
-    let balToken = 0;
 
     const layer = (key: 'decret' | 'coffret' | 'registre', file: string, label: string): string =>
       `<button type="button" class="s1-layer s1-hot" data-hot="${key}" aria-label="${label}" style="${box(ROOM6_LAYOUT[key])}"><img src="${asset(`salle6/${file}.webp`)}" alt=""></button>`;
@@ -87,8 +63,7 @@ export function createCabinetS6Demo(): LabDemo {
         <div class="lab-hud-actions">
           <button type="button" class="lab-btn" data-action="hint">Indice du rat</button>
           <button type="button" class="lab-btn" data-action="curtain">Écarter la tenture</button>
-          <button type="button" class="lab-btn" data-action="place">Placer les bonnes quittances</button>
-          <button type="button" class="lab-btn" data-action="code">Révéler le code</button>
+          <button type="button" class="lab-btn" data-action="fakes">Révéler les fausses</button>
           <button type="button" class="lab-btn" data-action="open">Ouvrir le coffret</button>
           <button type="button" class="lab-btn" data-action="reset">Reset</button>
         </div>
@@ -97,11 +72,15 @@ export function createCabinetS6Demo(): LabDemo {
         <div class="s1-scene s6-scene" data-slot="scene">
           <img class="s1-bg" src="${asset('salle6/salle6_fond.webp')}" alt="Le cabinet privé du Chambellan">
           <div class="s6-passage" data-slot="passage" style="${box(ROOM6_LAYOUT.passage)}">
-            <img class="s6-chamberlain" data-slot="chamberlain" src="${asset('salle6/salle6_perso_chambellan-sortie.webp')}" alt="">
+            <div class="s6-chamberlain" data-slot="chamberlain">
+              <img class="s6-ch-leg s6-ch-leg-l" data-slot="ch-leg-l" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
+              <img class="s6-ch-leg s6-ch-leg-r" data-slot="ch-leg-r" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
+              <img class="s6-ch-body" data-slot="ch-body" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
+            </div>
           </div>
           <button type="button" class="s1-layer s6-exit-hit" data-slot="exit-hit" hidden aria-label="Suivre le Chambellan" style="${box(ROOM6_LAYOUT.passage)}"></button>
           ${layer('decret', 'salle6_obj_decret', 'Décret royal')}
-          ${layer('registre', 'salle6_obj_registre-balance', 'Registre, quittances et balance')}
+          ${layer('registre', 'salle6_obj_registre-balance', 'Trébuchet et pièces d’or')}
           ${layer('coffret', 'salle6_obj_coffret', 'Coffret verrouillé')}
           <div class="s1-zoom" data-slot="zoom" hidden></div>
           <div class="s6-curtain" data-slot="curtain" role="button" tabindex="0" aria-label="Tenture : glisse-la de côté (ou Entrée)">
@@ -125,6 +104,9 @@ export function createCabinetS6Demo(): LabDemo {
     const statusEl = q('[data-slot="status"]');
     const chamberlain = q('[data-slot="chamberlain"]');
     const passage = q('[data-slot="passage"]');
+    const legL = q('[data-slot="ch-leg-l"]');
+    const legR = q('[data-slot="ch-leg-r"]');
+    const body = q('[data-slot="ch-body"]');
     const exitHit = q('[data-slot="exit-hit"]');
     const exitEl = q('[data-slot="exit"]');
     const hot = (key: string): HTMLElement => q(`[data-hot="${key}"]`);
@@ -151,8 +133,10 @@ export function createCabinetS6Demo(): LabDemo {
       'Carnet : décret royal (audit demain, 17 / 12)': DECREE_HTML,
     };
     function itemIcon(label: string): string {
-      if (label.includes('flacon') || label.startsWith('Flacon')) return `<img src="${asset('salle1/salle1_obj_flacon.webp')}" alt="">`;
-      if (label.startsWith('Sceau')) return seal('enclume').replace('s6-seal', 's6-seal is-gold');
+      if (label.startsWith('Second flacon')) return `<img src="${asset('salle6/salle6_obj_flacon-2.webp')}" alt="">`;
+      if (label.startsWith('Flacon')) return `<img src="${asset('salle1/salle1_obj_flacon.webp')}" alt="">`;
+      if (label.startsWith('Sceau')) return `<img src="${asset('salle6/salle6_obj_sceau-or.webp')}" alt="">`;
+      if (label.startsWith('Ordre')) return `<img src="${asset('salle6/salle6_obj_ordre-requisition.webp')}" alt="">`;
       return PARCHMENT;
     }
     function renderInventory(): void {
@@ -173,13 +157,13 @@ export function createCabinetS6Demo(): LabDemo {
     // ── Zoom générique
     function closeZoom(): void {
       dropDrags();
-      balToken++;
+      selectedCoin = null;
       zoom.hidden = true;
       zoom.innerHTML = '';
     }
-    function openZoom(html: string, wide = false): void {
+    function openZoom(html: string, wide = false, cls = ''): void {
       closeZoom();
-      zoom.innerHTML = `<div class="s1-panel${wide ? ' is-wide' : ''}">${html}<button type="button" class="lab-btn s1-close">Fermer</button></div>`;
+      zoom.innerHTML = `<div class="s1-panel${wide ? ' is-wide' : ''}${cls ? ` ${cls}` : ''}">${html}<button type="button" class="lab-btn s1-close" aria-label="Fermer">${cls ? '×' : 'Fermer'}</button></div>`;
       zoom.hidden = false;
       bindPlaceholders(zoom);
       zoom.querySelector<HTMLElement>('.s1-close')!.addEventListener('click', closeZoom);
@@ -198,7 +182,7 @@ export function createCabinetS6Demo(): LabDemo {
       track(animate(curtain, { x: dir * scene.clientWidth * 1.05, duration: motionDuration(650), ease: 'outQuad' })).then(() => {
         curtain.hidden = true;
       });
-      setStatus('Le cabinet privé du Chambellan. Un décret sur le bureau, un registre, une balance… et un coffret verrouillé.');
+      setStatus('Le cabinet privé du Chambellan. Un décret sur le bureau, des pièces d’or, un trébuchet… et un coffret verrouillé.');
     }
     listen(curtain, 'pointerdown', (e) => {
       if (curtainOpen) return;
@@ -229,246 +213,254 @@ export function createCabinetS6Demo(): LabDemo {
       }
     });
 
-    // ── Décret (leurre de date) : lu, il rejoint le carnet.
+    // ── Décret : l'audit de demain explique les fausses pièces ; lu, il rejoint le carnet.
     listen(hot('decret'), 'click', () => {
       openZoom(`<div class="s6-doc">${DECREE_HTML}</div>`);
       addItem('Carnet : décret royal (audit demain, 17 / 12)');
       setStatus('Un audit demain matin… voilà pourquoi le Chambellan devait faire taire le Roi ce soir.');
     });
 
-    // ── L'audit : glisser chaque quittance sur sa ligne ; la balance montre l'écart de la ligne active.
-    function openAudit(): void {
-      openZoom(
-        `<div class="s6-audit">
-          <div class="s6-ledger">
-            <div class="s6-ledger-head">Registre de l'intendance<small>${AUDIT_WEEK_LABEL}</small></div>
-            <div data-slot="lines"></div>
-          </div>
-          <div class="s6-side">
-            <div class="s6-balance">
-              <div class="s6-balance-title" data-slot="bal-title"></div>
-              <div class="s6-scale" aria-hidden="true">
-                <div class="s6-post"></div>
-                <div class="s6-beam" data-slot="beam"></div>
-                <div class="s6-pan is-left" data-slot="pan-l"><span class="s6-pan-label">Registre</span><b data-slot="pan-l-txt"></b></div>
-                <div class="s6-pan is-right" data-slot="pan-r"><div class="s6-coins" data-slot="coins"></div><span class="s6-pan-label">Quittances</span><b data-slot="pan-r-txt"></b></div>
-              </div>
-              <div class="s6-balance-caption" data-slot="bal-caption" aria-live="polite"></div>
-            </div>
-            <div class="s6-desk" data-dropzone="desk" data-slot="desk" aria-label="Quittances éparpillées sur le bureau"></div>
-          </div>
-        </div>
-        <p class="s6-audit-tip">Glisse chaque quittance sur sa ligne (ou clique la quittance puis la ligne). Clique une quittance posée pour la reprendre.</p>`,
-        true,
-      );
-      renderAudit();
-    }
+    // ── Le bureau : 8 pièces, le trébuchet (WEIGHINGS_PER_TRY pesées par tentative) et le coffret à 3 fentes.
+    const inSlots = (): number[] => SLOTS.map((s) => loc.indexOf(s)).filter((i) => i >= 0);
+    const coinsIn = (z: Zone): number[] => loc.flatMap((l, i) => (l === z ? [i] : []));
+    const zq = (s: string): HTMLElement | null => zoom.querySelector<HTMLElement>(`[data-slot="${s}"]`);
 
-    function renderAudit(): void {
-      const lines = zoom.querySelector<HTMLElement>('[data-slot="lines"]');
-      const desk = zoom.querySelector<HTMLElement>('[data-slot="desk"]');
-      if (!lines || !desk) return;
-      dropDrags();
-      const totals = placedTotals(ROOM6_LEDGER, ROOM6_RECEIPTS, placements);
-      lines.innerHTML = ROOM6_LEDGER.map((e) => {
-        const chips = ROOM6_RECEIPTS.filter((r) => placements.get(r.id) === e.id)
-          .map((r) => `<button type="button" class="s6-chip" data-chip="${r.id}" aria-label="Reprendre la quittance de ${r.amount} écus">${seal(RECEIPT_TEXT[r.id]!.seal)}${r.amount}</button>`)
-          .join('');
-        const sum = totals.find((t) => t.id === e.id)?.receiptsSum ?? 0;
-        return `<div class="s6-line${e.barred ? ' is-barred' : ''}${e.id === activeLine ? ' is-active' : ''}" data-dropzone="line:${e.id}" data-line="${e.id}" role="button" tabindex="0" aria-label="Ligne ${e.label} : ${e.declaredAmount} écus déclarés, ${sum} en quittances">
-          <span class="s6-line-label">${seal(LINE_SEAL[e.id])}<span>${e.label}</span></span>
-          <span class="s6-line-amount">${e.declaredAmount} écus</span>
-          <span class="s6-line-chips">${chips}</span>
-          ${e.barred ? '<span class="s6-blot" aria-hidden="true"></span>' : ''}
-        </div>`;
-      }).join('');
-      desk.innerHTML = ROOM6_RECEIPTS.filter((r) => !placements.has(r.id))
-        .map((r) => {
-          const t = RECEIPT_TEXT[r.id]!;
-          return `<div class="s6-receipt${selected === r.id ? ' is-selected' : ''}" data-receipt="${r.id}" role="button" tabindex="0"
-              aria-label="Quittance ${t.supplier}, ${r.amount} écus, datée du ${t.date}, sceau ${SEAL_NAMES[t.seal]}"
-              style="left:${t.x}%;top:${t.y}%;transform:rotate(${t.r}deg)">
-            <b>${r.amount} écus</b><span>${t.supplier}</span><span class="s6-date">le ${t.date}</span>${seal(t.seal)}
-          </div>`;
-        })
-        .join('');
-      for (const el of desk.querySelectorAll<HTMLElement>('[data-receipt]')) {
-        const id = el.dataset.receipt!;
+    function openBench(): void {
+      openZoom(
+        `<img class="s6-frieze" src="${asset('salle6/salle6_ui_frise.webp')}" alt="">
+        <div class="s6-bench">
+          <section class="s6-trebuchet" aria-label="Trébuchet" style="background-image:linear-gradient(#12060799, #120607d9), url('${asset('salle6/salle6_obj_tenture.webp')}')">
+            <h3 class="s6-plaque">Le trébuchet du Trésor</h3>
+            <div class="s6-scale">
+              <img class="s6-socle" src="${asset('salle6/salle6_obj_balance-socle.webp')}" alt="">
+              <span class="s6-tally" data-slot="tally" aria-hidden="true">${'<i></i>'.repeat(WEIGHINGS_PER_TRY)}</span>
+              <img class="s6-beam" data-slot="beam" src="${asset('salle6/salle6_obj_balance-fleau.webp')}" alt="">
+              <div class="s6-pan is-left" data-slot="pan-left" data-dropzone="left" data-zone="left" role="button" tabindex="0" aria-label="Plateau gauche"><img class="s6-pan-art" src="${asset('salle6/salle6_obj_balance-plateau-gauche.webp')}" alt=""><div class="s6-pan-coins" data-coins="left"></div></div>
+              <div class="s6-pan is-right" data-slot="pan-right" data-dropzone="right" data-zone="right" role="button" tabindex="0" aria-label="Plateau droit"><img class="s6-pan-art" src="${asset('salle6/salle6_obj_balance-plateau-droit.webp')}" alt=""><div class="s6-pan-coins" data-coins="right"></div></div>
+            </div>
+            <p class="s6-scale-caption" data-slot="caption" aria-live="polite"></p>
+            <div class="s6-scale-btns">
+              <button type="button" class="lab-btn is-primary" data-slot="weigh">Peser</button>
+              <button type="button" class="lab-btn" data-slot="empty">Vider les plateaux</button>
+              <button type="button" class="lab-btn" data-slot="rearm">Réinitialiser</button>
+            </div>
+          </section>
+          <section class="s6-coffer" data-slot="coffer" aria-label="Coffret à contrepoids">
+            <h3 class="s6-plaque">Le coffret à contrepoids</h3>
+            <img class="s6-coffer-art" data-slot="coffer-art" src="${asset('salle6/salle6_obj_coffret.webp')}" alt="Coffret du Chambellan">
+            <div class="s6-slots">${SLOTS.map((s, i) => `<div class="s6-slot" data-dropzone="${s}" data-zone="${s}" data-coins="${s}" role="button" tabindex="0" aria-label="Fente ${i + 1} du coffret"></div>`).join('')}</div>
+          </section>
+          <section class="s6-bench-desk" data-dropzone="desk" data-zone="desk" role="button" tabindex="0" aria-label="Bureau" style="background-image:linear-gradient(#0000, #0004), url('${asset('salle6/salle6_ui_bureau.webp')}')">
+            ${COIN_NUMERALS.map((_, i) => `<div class="s6-home" data-coins="home${i}"></div>`).join('')}
+          </section>
+        </div>`,
+        true,
+        's6-bench-panel',
+      );
+      zoom.querySelector<HTMLElement>('.s6-bench-panel')!.style.backgroundImage = `linear-gradient(#140b06e8, #140b06f2), url('${asset('salle6/salle6_ui_bureau.webp')}')`;
+      tokens = COIN_NUMERALS.map((n, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 's6-gold';
+        b.dataset.coin = String(i);
+        b.textContent = n;
+        b.setAttribute('aria-label', `Pièce ${n}`);
+        b.style.setProperty('--patina', `${PATINA[i]}deg`);
         drags.push(
-          makeDraggable(el, {
-            id,
+          makeDraggable(b, {
+            id: String(i),
             mode: 'ghost',
+            onStart: () => {
+              dragMoved = false;
+            },
+            onMove: () => {
+              dragMoved = true;
+            },
             onDrop: (p) => {
-              if (p.dropzoneId?.startsWith('line:')) place(id, p.dropzoneId.slice(5) as AuditCategoryId);
+              if (p.dropzoneId) moveCoin(i, p.dropzoneId as Zone);
             },
           }),
         );
-      }
-      updateBalance();
+        return b;
+      });
+      zq('weigh')!.addEventListener('click', weighNow);
+      zq('empty')!.addEventListener('click', emptyPans);
+      zq('rearm')!.addEventListener('click', rearm);
+      placeTokens();
+      refreshScale();
     }
 
-    function place(receiptId: string, line: AuditCategoryId): void {
-      placements.set(receiptId, line);
-      activeLine = line;
-      selected = null;
-      const entry = ROOM6_LEDGER.find((e) => e.id === line)!;
-      setStatus(`Quittance posée sur la ligne « ${entry.label} ».`);
-      renderAudit();
+    function placeTokens(): void {
+      tokens.forEach((t, i) => {
+        const l = loc[i]!;
+        if (l === 'gone') return t.remove();
+        const host = zoom.querySelector<HTMLElement>(`[data-coins="${l === 'desk' ? `home${i}` : l}"]`);
+        if (host && t.parentElement !== host) host.appendChild(t);
+        t.classList.toggle('is-selected', selectedCoin === i);
+      });
+    }
+
+    function refreshScale(): void {
+      const tally = zq('tally');
+      if (!tally) return;
+      [...tally.children].forEach((d, k) => d.classList.toggle('is-on', k < weighingsLeft));
+      (zq('weigh') as HTMLButtonElement).disabled = weighingsLeft === 0 || checking;
+    }
+
+    // Seul le fléau tourne ; les plateaux montent/descendent sans pivoter pour rester horizontaux.
+    function tilt(deg: number, ms: number, ease: string): void {
+      const beam = zq('beam');
+      if (!beam) return;
+      const dy = Math.sin((deg * Math.PI) / 180) * beam.offsetWidth * HOOK_ARM;
+      track(animate(beam, { rotate: deg, duration: motionDuration(ms), ease }));
+      track(animate(zq('pan-left')!, { y: -dy, duration: motionDuration(ms), ease }));
+      track(animate(zq('pan-right')!, { y: dy, duration: motionDuration(ms), ease }));
+    }
+    function levelBeam(): void {
+      tilt(0, 300, 'outQuad');
+      const c = zq('caption');
+      if (c) c.textContent = '';
+    }
+
+    function moveCoin(i: number, z: Zone): void {
+      if (checking || loc[i] === 'gone' || loc[i] === z) return;
+      const occupant = z.startsWith('slot') ? loc.indexOf(z) : -1;
+      if (occupant >= 0) loc[occupant] = 'desk';
+      const touchedPan = [loc[i], z].some((x) => x === 'left' || x === 'right');
+      loc[i] = z;
+      selectedCoin = null;
+      placeTokens();
+      if (touchedPan) levelBeam();
+      refreshScale();
+      if (inSlots().length === SLOTS.length) void tryCoffer();
+    }
+
+    function weighNow(): void {
+      if (weighingsLeft === 0 || checking) return;
+      const left = coinsIn('left');
+      const right = coinsIn('right');
+      if (!left.length && !right.length) return setStatus('Pose des pièces sur les plateaux avant de peser.');
+      weighingsLeft--;
+      const r = weigh(left.map((i) => weights[i]!), right.map((i) => weights[i]!));
+      tilt(r === 'left' ? -12 : r === 'right' ? 12 : 0, 1400, 'outElastic(1, .6)');
+      zq('caption')!.textContent =
+        r === 'equal' ? 'Le fléau reste à l’équilibre.' : `Le fléau penche à ${r === 'left' ? 'gauche' : 'droite'} : ce plateau est plus lourd.`;
+      setStatus(
+        weighingsLeft
+          ? `Pesée ${WEIGHINGS_PER_TRY - weighingsLeft} sur ${WEIGHINGS_PER_TRY}.`
+          : 'Dernière pesée : le mécanisme se bloque. Tente le coffret ou réinitialise le trébuchet.',
+      );
+      refreshScale();
+    }
+    function emptyPans(): void {
+      for (const i of [...coinsIn('left'), ...coinsIn('right')]) loc[i] = 'desk';
+      placeTokens();
+      levelBeam();
+      refreshScale();
+    }
+    function rearm(): void {
+      if (checking) return;
+      loc.forEach((l, i) => {
+        if (l !== 'gone') loc[i] = 'desk';
+      });
+      weighingsLeft = WEIGHINGS_PER_TRY;
+      selectedCoin = null;
+      placeTokens();
+      levelBeam();
+      refreshScale();
+      setStatus(`Toutes les pièces reviennent sur le bureau ; le trébuchet est réarmé (${WEIGHINGS_PER_TRY} pesées).`);
+    }
+
+    async function tryCoffer(): Promise<void> {
+      const coffer = zq('coffer');
+      if (!coffer) return;
+      checking = true;
+      refreshScale();
+      const ids = inSlots();
+      setStatus('Le contrepoids du coffret oscille…');
+      await track(animate(coffer, { scale: [1, 1.03, 1], duration: motionDuration(450), ease: 'inOutSine' }));
+      if (checkCoffer(ids.map((i) => weights[i]!))) {
+        await track(animate(ids.map((i) => tokens[i]!), { y: [0, 18], opacity: [1, 0], duration: motionDuration(450), delay: stagger(motionDuration(120)), ease: 'inQuad' }));
+        await track(animate(zq('coffer-art') ?? coffer, { rotate: [0, -4, 4, 0], scale: [1, 1.15, 1], duration: motionDuration(700), ease: 'outBack' }));
+        checking = false;
+        for (const i of ids) loc[i] = 'gone'; // pièces consommées par le mécanisme
+        unlock();
+        return;
+      }
+      await track(animate(coffer, { x: [0, -12, 12, -9, 9, -4, 4, 0], duration: motionDuration(520), ease: 'inOutSine' }));
+      for (const i of ids) loc[i] = 'desk';
+      weighingsLeft = WEIGHINGS_PER_TRY;
+      checking = false;
+      placeTokens();
+      levelBeam();
+      refreshScale();
+      track(animate(ids.map((i) => tokens[i]!), { y: [-30, 0], duration: motionDuration(450), ease: 'outBounce' }));
+      setStatus(`Le coffret tremble et recrache les pièces : au moins une est authentique. Le trébuchet est déverrouillé (${WEIGHINGS_PER_TRY} pesées).`, 'err');
     }
 
     listen(zoom, 'click', (e) => {
       const t = e.target as HTMLElement;
-      const chip = t.closest<HTMLElement>('[data-chip]');
-      if (chip) {
-        placements.delete(chip.dataset.chip!);
-        setStatus('Quittance reprise et reposée sur le bureau.');
-        renderAudit();
-        return;
-      }
-      const receipt = t.closest<HTMLElement>('[data-receipt]');
-      if (receipt) {
-        selected = selected === receipt.dataset.receipt ? null : receipt.dataset.receipt!;
-        renderAudit();
-        if (selected) setStatus('Quittance en main : clique la ligne du registre où la poser.');
-        return;
-      }
-      const line = t.closest<HTMLElement>('[data-line]');
-      if (line) {
-        const id = line.dataset.line as AuditCategoryId;
-        if (selected) place(selected, id);
-        else {
-          activeLine = id;
-          renderAudit();
+      const coin = t.closest<HTMLElement>('[data-coin]');
+      if (coin) {
+        if (dragMoved) {
+          dragMoved = false; // le clic qui suit un glisser-déposer
+          return;
         }
+        const i = Number(coin.dataset.coin);
+        selectedCoin = selectedCoin === i ? null : i;
+        placeTokens();
+        if (selectedCoin !== null) setStatus(`Pièce ${COIN_NUMERALS[i]} en main : clique un plateau, une fente du coffret ou le bureau.`);
+        return;
       }
+      const zone = t.closest<HTMLElement>('[data-zone]');
+      if (zone && selectedCoin !== null) moveCoin(selectedCoin, zone.dataset.zone as Zone);
     });
     listen(zoom, 'keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
-      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-receipt], [data-line]');
-      if (!t) return;
+      const z = (e.target as HTMLElement).closest<HTMLElement>('[data-zone]');
+      if (!z || e.target !== z) return;
       e.preventDefault();
-      t.click();
+      z.click();
     });
-
-    async function updateBalance(): Promise<void> {
-      const token = ++balToken;
-      const get = (s: string): HTMLElement | null => zoom.querySelector<HTMLElement>(`[data-slot="${s}"]`);
-      const beam = get('beam');
-      const panL = get('pan-l');
-      const panR = get('pan-r');
-      const coins = get('coins');
-      const caption = get('bal-caption');
-      if (!beam || !panL || !panR || !coins || !caption) return;
-      const row = placedTotals(ROOM6_LEDGER, ROOM6_RECEIPTS, placements).find((r) => r.id === activeLine)!;
-      const entry = ROOM6_LEDGER.find((e) => e.id === activeLine)!;
-      get('bal-title')!.textContent = `Balance — ${entry.label}`;
-      get('pan-l-txt')!.textContent = `${row.declaredAmount}`;
-      get('pan-r-txt')!.textContent = `${row.receiptsSum}`;
-      coins.innerHTML = '';
-      caption.textContent = '';
-
-      // rotate > 0 : le plateau droit (quittances) descend
-      const tilt = (deg: number, ms: number) => {
-        const dy = Math.sin((deg * Math.PI) / 180) * (beam.offsetWidth / 2);
-        track(animate(panL, { y: -dy, duration: motionDuration(ms), ease: 'outQuad' }));
-        track(animate(panR, { y: dy, duration: motionDuration(ms), ease: 'outQuad' }));
-        return track(animate(beam, { rotate: deg, duration: motionDuration(ms), ease: 'outQuad' }));
-      };
-      const gap = row.gap;
-      if (gap === 0) {
-        await tilt(0, 400);
-        caption.textContent = 'Le compte tombe juste.';
-        return;
-      }
-      if (gap < 0) {
-        await tilt(Math.min(12, 4 + -gap * 1.5), 400);
-        caption.textContent = 'Les quittances pèsent plus lourd que le registre !';
-        return;
-      }
-      await tilt(-Math.min(12, 4 + gap * 1.5), 400);
-      if (token !== balToken) return;
-      if (gap > MAX_COINS) {
-        caption.textContent = 'Il manque bien trop d’écus : d’autres quittances doivent aller ici.';
-        return;
-      }
-      // les pièces manquantes tombent dans le plateau des quittances et s'empilent
-      coins.innerHTML = '<i class="s6-coin"></i>'.repeat(gap);
-      await track(animate([...coins.children], { y: [-140, 0], opacity: [0, 1], delay: stagger(motionDuration(110)), duration: motionDuration(380), ease: 'outBounce' }));
-      if (token !== balToken) return;
-      await tilt(0, 500);
-      caption.textContent = `${gap} écu${gap > 1 ? 's' : ''} manque${gap > 1 ? 'nt' : ''} pour que la balance s'équilibre.`;
-    }
 
     listen(hot('registre'), 'click', () => {
-      openAudit();
-      setStatus('Le registre déclare quatre dépenses. Les quittances doivent les justifier…');
+      openBench();
+      setStatus('Huit pièces d’or, un trébuchet, un coffret à trois fentes. Glisse les pièces (ou clique une pièce, puis un plateau, une fente ou le bureau).');
     });
-
-    // ── Coffret : cadenas à trois chiffres
-    function openLock(): void {
-      openZoom(
-        `<div class="s6-lock">
-          <img class="s6-lock-art" src="${asset('salle6/salle6_obj_coffret.webp')}" alt="Coffret du Chambellan">
-          <div class="s6-wheels">${digits
-            .map(
-              (d, i) => `<div class="s6-wheel">
-                <button type="button" class="s6-wheel-btn" data-step="1" data-w="${i}" aria-label="Chiffre ${i + 1} : plus">▲</button>
-                <span class="s6-digit" data-w="${i}" role="spinbutton" tabindex="0" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${d}" aria-label="Chiffre ${i + 1}">${d}</span>
-                <button type="button" class="s6-wheel-btn" data-step="-1" data-w="${i}" aria-label="Chiffre ${i + 1} : moins">▼</button>
-              </div>`,
-            )
-            .join('')}</div>
-          <button type="button" class="lab-btn is-primary" data-slot="try">Ouvrir</button>
-        </div>`,
-      );
-      const spin = (w: number, step: number): void => {
-        digits[w] = (digits[w]! + step + 10) % 10;
-        const el = zoom.querySelector<HTMLElement>(`.s6-digit[data-w="${w}"]`)!;
-        el.textContent = String(digits[w]);
-        el.setAttribute('aria-valuenow', String(digits[w]));
-        track(animate(el, { y: [step > 0 ? 10 : -10, 0], opacity: [0.3, 1], duration: motionDuration(160) }));
-      };
-      for (const b of zoom.querySelectorAll<HTMLElement>('.s6-wheel-btn')) {
-        b.addEventListener('click', () => spin(Number(b.dataset.w), Number(b.dataset.step)));
-      }
-      for (const d of zoom.querySelectorAll<HTMLElement>('.s6-digit')) {
-        const w = Number(d.dataset.w);
-        d.addEventListener('wheel', (e) => {
-          e.preventDefault();
-          spin(w, e.deltaY < 0 ? 1 : -1);
-        }, { passive: false });
-        d.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowUp') spin(w, 1);
-          else if (e.key === 'ArrowDown') spin(w, -1);
-          else return;
-          e.preventDefault();
-        });
-      }
-      zoom.querySelector<HTMLElement>('[data-slot="try"]')!.addEventListener('click', () => {
-        if (checkAuditCode(digits)) return unlock();
-        shake(zoom.querySelector('.s6-wheels')!);
-        if (isDecreeDateLure(digits)) setStatus('La date du décret ? Le Chambellan n’est pas si sot. Le code vient des comptes.', 'err');
-        else setStatus('Le cadenas ne cède pas.', 'err');
-      });
-    }
 
     function unlock(): void {
       boxOpen = true;
+      const chest = hot('coffret');
+      chest.classList.add('is-open');
+      chest.setAttribute('style', box(ROOM6_LAYOUT.coffretOuvert));
+      chest.setAttribute('aria-label', 'Coffret ouvert');
+      chest.innerHTML = `<img src="${asset('salle6/salle6_obj_coffret-ouvert-fond.webp')}" alt=""><img src="${asset('salle6/salle6_obj_coffret-ouvert-devant.webp')}" alt="">`;
+      weights.forEach((w, i) => {
+        if (w === FAKE_WEIGHT) loc[i] = 'gone';
+      });
       closeZoom();
       track(animate(hot('coffret'), { scale: [1, 1.12, 1], duration: motionDuration(500), ease: 'outBack' }));
-      setStatus('Clac ! Le coffret s’ouvre.', 'ok');
+      setStatus('Les trois fausses pièces font basculer le contrepoids : clac ! Le coffret s’ouvre.', 'ok');
       openRewards();
     }
 
     function openRewards(): void {
       openZoom(
-        `<div class="s6-rewards">
-          <figure>${art('salle6_obj_sceau-or', 's6-reward-art')}<figcaption>Le sceau du Chambellan, maculé de <b>poudre d'or</b></figcaption></figure>
-          <figure><img class="s6-reward-art" src="${asset('salle1/salle1_obj_flacon.webp')}" alt=""><figcaption>Un second flacon de belladone, <b>identique à celui de l'office</b></figcaption></figure>
-          <figure>${art('salle6_obj_ordre-requisition', 's6-reward-art')}<figcaption>Un <b>ordre de réquisition</b> au nom du Grand Échanson</figcaption></figure>
+        `<div class="s6-chest-open" aria-hidden="true">
+          <img class="s6-chest-layer" src="${asset('salle6/salle6_obj_coffret-ouvert-fond.webp')}" alt="">
+          <img class="s6-loot is-seal" src="${asset('salle6/salle6_obj_sceau-or.webp')}" alt="">
+          <img class="s6-loot is-vial" src="${asset('salle6/salle6_obj_flacon-2.webp')}" alt="">
+          <img class="s6-loot is-order" src="${asset('salle6/salle6_obj_ordre-requisition.webp')}" alt="">
+          <img class="s6-chest-layer" src="${asset('salle6/salle6_obj_coffret-ouvert-devant.webp')}" alt="">
         </div>
+        <ul class="s6-loot-list">
+          <li>Le sceau du Chambellan, maculé de <b>poudre d'or</b></li>
+          <li>Un second flacon de belladone, <b>marqué ☾ III comme celui de l'office</b></li>
+          <li>Un <b>ordre de réquisition</b> au nom du Grand Échanson</li>
+        </ul>
         <button type="button" class="lab-btn is-primary" data-slot="take">Tout prendre</button>`,
       );
+      track(animate([...zoom.querySelectorAll('.s6-loot')], { y: [50, 0], opacity: [0, 1], delay: stagger(motionDuration(160)), duration: motionDuration(500), ease: 'outBack' }));
       zoom.querySelector<HTMLElement>('[data-slot="take"]')!.addEventListener('click', takeRewards);
     }
 
@@ -480,7 +472,7 @@ export function createCabinetS6Demo(): LabDemo {
     }
 
     listen(hot('coffret'), 'click', () => {
-      if (!boxOpen) return openLock();
+      if (!boxOpen) return openBench();
       if (!rewardsTaken) return openRewards();
       setStatus('Le coffret est vide.');
     });
@@ -494,11 +486,21 @@ export function createCabinetS6Demo(): LabDemo {
       } else {
         const w = passage.clientWidth;
         const h = passage.clientHeight;
+        // Cycle de pas : les jambes se lèvent en alternance (sous la cape), le corps monte à chaque appui.
+        const step = 330;
+        const ch = chamberlain.clientHeight;
+        const walk = [
+          animate(legL, { y: [0, -ch * 0.035], duration: step, loop: true, alternate: true, ease: 'inOutSine' }),
+          animate(legR, { y: [-ch * 0.035, 0], duration: step, loop: true, alternate: true, ease: 'inOutSine' }),
+          animate(body, { y: [0, -ch * 0.012], duration: step / 2, loop: true, alternate: true, ease: 'inOutSine' }),
+        ].map(track);
         await track(animate(chamberlain, { opacity: [0, 1], duration: 350 }));
-        const bob = track(animate(chamberlain, { rotate: [-2, 2], duration: 330, loop: true, alternate: true, ease: 'inOutSine' }));
-        await track(animate(chamberlain, { x: w * 0.22, y: -h * 0.2, scale: 0.55, duration: 2600, ease: 'inOutQuad' }));
-        bob.pause();
-        await track(animate(chamberlain, { opacity: 0, x: w * 0.3, duration: 500, ease: 'inQuad' }));
+        // Il remonte le couloir jusqu'à l'arche sombre du fond, puis tourne à droite : le bord droit du passage
+        // (overflow: hidden) est aligné sur le montant de l'arche, il disparaît donc derrière la pierre.
+        await track(animate(chamberlain, { x: w * 0.21, y: -h * 0.14, scale: 0.5, duration: 2600, ease: 'inOutSine' }));
+        await track(animate(chamberlain, { x: w * 0.6, duration: 1100, ease: 'inSine' }));
+        for (const a of walk) a.pause();
+        utils.set(chamberlain, { opacity: 0 });
       }
       exitHit.hidden = false;
       exitHit.classList.add('s1-hot');
@@ -516,19 +518,9 @@ export function createCabinetS6Demo(): LabDemo {
       hintTier = Math.min(hintTier + 1, RAT_HINTS.length - 1);
     });
     listen(q('[data-action="curtain"]'), 'click', () => openCurtain(-1));
-    listen(q('[data-action="place"]'), 'click', () => {
-      openCurtain(-1);
-      placements.clear();
-      for (const r of ROOM6_RECEIPTS) {
-        const entry = ROOM6_LEDGER.find((e) => e.id === r.category);
-        if (entry && isReceiptValidForEntry(entry, r)) placements.set(r.id, r.category);
-      }
-      if (zoom.querySelector('[data-slot="lines"]')) renderAudit();
-      else openAudit();
-      setStatus('Raccourci : les 8 bonnes quittances sont posées, les 2 pièges restent sur le bureau.');
-    });
-    listen(q('[data-action="code"]'), 'click', () => {
-      setStatus(`Raccourci : le code est ${auditGaps(ROOM6_LEDGER, ROOM6_RECEIPTS).nonZeroGaps.join(' – ')}.`);
+    listen(q('[data-action="fakes"]'), 'click', () => {
+      const fakes = weights.flatMap((w, i) => (w === FAKE_WEIGHT ? [COIN_NUMERALS[i]] : []));
+      setStatus(`Raccourci : les fausses pièces sont ${fakes.join(', ')}.`);
     });
     listen(q('[data-action="open"]'), 'click', () => {
       openCurtain(-1);
@@ -556,7 +548,7 @@ export function createCabinetS6Demo(): LabDemo {
 
   return {
     id: 'cabinet-s6',
-    label: 'Cabinet : audit (S6)',
+    label: 'Cabinet : trébuchet (S6)',
     roomTag: 'Salle 6',
     mount,
     unmount,
