@@ -110,6 +110,7 @@ export function createChainsS3Demo(): LabDemo {
     const bodies = new Map<ShieldId, ShieldBody>();
     let solved = false;
     let chestUnlocked = false;
+    let chestLooted = false;
     let floorZCounter = 20;
 
     // État des gags interactifs (heaume qui tombe + levier derrière + mannequin cumulatif)
@@ -130,6 +131,9 @@ export function createChainsS3Demo(): LabDemo {
 
     const LEVER_UP_SRC = asset('salle3/salle3_obj_levier-haut.webp');
     const LEVER_DOWN_SRC = asset('salle3/salle3_obj_levier-bas.webp');
+    const CHEST_CLOSED_SRC = asset('salle3/salle3_obj_coffre-connetable.webp');
+    const CHEST_OPEN_BACK_SRC = asset('salle3/salle3_obj_coffre-connetable_ouvert-back.webp');
+    const CHEST_OPEN_FRONT_SRC = asset('salle3/salle3_obj_coffre-connetable_ouvert-front.webp');
 
     root.innerHTML = `
       <div class="lab-hud">
@@ -167,13 +171,19 @@ export function createChainsS3Demo(): LabDemo {
           <!-- Couche libre des 5 blasons (z-index 6) -->
           <div data-slot="shields-layer" style="position:absolute;inset:0;z-index:6;pointer-events:none;"></div>
 
-          <!-- Coffre du Connétable au-dessus des blasons (img z-index 7, hitbox z-index 5) -->
+          <!-- Coffre du Connétable au-dessus des blasons : fermé (z 7), puis ouvert en sandwich back (z 7) / objets dedans (z 8) / front (z 9) -->
           <button type="button" class="s3-gag-hit" data-gag="chest" aria-label="Coffre du Connétable"
                   style="left:${CHEST_BOX_PCT.x}%;top:${CHEST_BOX_PCT.y}%;width:${CHEST_BOX_PCT.w}%;height:${CHEST_BOX_PCT.h}%;"></button>
-          <img class="s3-chest-img" data-slot="chest-img" src="${asset('salle3/salle3_obj_coffre-connetable.webp')}"
+          <img class="s3-chest-img" data-slot="chest-img" src="${CHEST_CLOSED_SRC}"
                alt="" draggable="false" style="transform-origin:50% 77%;" />
+          <img class="s3-chest-img" data-slot="chest-open-back" src="${CHEST_OPEN_BACK_SRC}"
+               alt="" draggable="false" hidden style="transform-origin:50% 77%;" />
+          <!-- Conteneur dédié aux futurs objets à l'intérieur du coffre (entre back z 7 et front z 9) -->
+          <div class="s3-chest-loot" data-slot="chest-loot" hidden></div>
+          <img class="s3-chest-front" data-slot="chest-open-front" src="${CHEST_OPEN_FRONT_SRC}"
+               alt="" draggable="false" hidden style="transform-origin:50% 77%;" />
 
-          <!-- Gags premier plan devant les blasons (img z-index 8, hitbox z-index 5) -->
+          <!-- Gags premier plan devant les blasons (img z-index 10, hitbox z-index 5) -->
           <button type="button" class="s3-gag-hit" data-gag="heaume" aria-label="Heaume sur son support"
                   style="left:18.93%;top:48.63%;width:7.68%;height:32.16%;"></button>
           <img class="s3-gag-img" data-gag-img="heaume" src="${asset('salle3/salle3_obj_heaume.webp')}"
@@ -184,8 +194,8 @@ export function createChainsS3Demo(): LabDemo {
           <img class="s3-gag-img" data-gag-img="mannequin" src="${asset('salle3/salle3_obj_mannequin.webp')}"
                alt="" draggable="false" style="transform-origin:78.5% 81.5%;" />
 
-          <!-- 4 chaînes de scellage par-dessus le coffre (z-index 9) qui tombent une par une à la résolution -->
-          <canvas data-slot="seal-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;"></canvas>
+          <!-- 4 chaînes de scellage par-dessus le coffre (z-index 11) qui tombent une par une à la résolution -->
+          <canvas data-slot="seal-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:11;"></canvas>
 
           <!-- Papier d'indice lâché par le mannequin -->
           <button type="button" class="s3-note-drop" data-slot="dummy-note" hidden
@@ -212,7 +222,11 @@ export function createChainsS3Demo(): LabDemo {
     const arena = root.querySelector<HTMLElement>('[data-slot="arena"]');
     const canvas = root.querySelector<HTMLCanvasElement>('[data-slot="canvas"]');
     const sealCanvas = root.querySelector<HTMLCanvasElement>('[data-slot="seal-canvas"]');
-    const chestImg = root.querySelector<HTMLElement>('[data-slot="chest-img"]');
+    const chestImg = root.querySelector<HTMLImageElement>('[data-slot="chest-img"]');
+    const chestOpenBack = root.querySelector<HTMLImageElement>('[data-slot="chest-open-back"]');
+    const chestOpenFront = root.querySelector<HTMLImageElement>('[data-slot="chest-open-front"]');
+    const chestLootEl = root.querySelector<HTMLElement>('[data-slot="chest-loot"]');
+    const chestHit = root.querySelector<HTMLButtonElement>('[data-gag="chest"]');
     const shieldsLayer = root.querySelector<HTMLElement>('[data-slot="shields-layer"]');
     const statusEl = root.querySelector<HTMLElement>('[data-slot="status"]');
     const heaumeImg = root.querySelector<HTMLElement>('[data-gag-img="heaume"]');
@@ -220,6 +234,7 @@ export function createChainsS3Demo(): LabDemo {
     const leverBtn = root.querySelector<HTMLButtonElement>('[data-slot="lever-btn"]');
     const leverImg = root.querySelector<HTMLImageElement>('[data-slot="lever-img"]');
     const mannequinImg = root.querySelector<HTMLElement>('[data-gag-img="mannequin"]');
+    const mannequinHit = root.querySelector<HTMLButtonElement>('[data-gag="mannequin"]');
     const dummyNoteBtn = root.querySelector<HTMLButtonElement>('[data-slot="dummy-note"]');
     const noteModalEl = root.querySelector<HTMLElement>('[data-slot="note-modal"]');
 
@@ -839,6 +854,11 @@ export function createChainsS3Demo(): LabDemo {
       const result = checkSeating(slots);
       if (result.solved) {
         solved = true;
+        // Énigme résolue : plus de halo doré sur les blasons ni sur le levier
+        for (const b of bodies.values()) {
+          b.el.classList.add('is-done');
+        }
+        leverBtn?.classList.add('is-done');
         setStatus('Bon ordre ! Les 4 chaînes scellant le coffre se décrochent et tombent une par une…', 'ok');
 
         // Séquence en cascade (Place 1 → 2 → 3 → 4) :
@@ -978,15 +998,32 @@ export function createChainsS3Demo(): LabDemo {
       }
       solved = false;
       chestUnlocked = false;
+      chestLooted = false;
       heaumeFallen = false;
       leverDown = false;
       if (leverImg) leverImg.src = LEVER_UP_SRC;
+      leverBtn?.classList.remove('is-done');
+      if (chestHit) {
+        chestHit.classList.remove('is-done');
+        chestHit.style.pointerEvents = '';
+      }
+      if (chestImg) chestImg.hidden = false;
+      if (chestOpenBack) chestOpenBack.hidden = true;
+      if (chestOpenFront) chestOpenFront.hidden = true;
+      if (chestLootEl) chestLootEl.hidden = true;
+      mannequinHit?.classList.remove('is-done');
+      for (const b of bodies.values()) {
+        b.el.classList.remove('is-done');
+      }
       dummyAngle = 0;
       dummyVel = 0;
       dummyEnergy = 0;
       dummyNoteDropped = false;
       if (heaumeImg) heaumeImg.style.transform = '';
-      if (heaumeHit) heaumeHit.style.pointerEvents = '';
+      if (heaumeHit) {
+        heaumeHit.style.pointerEvents = '';
+        heaumeHit.classList.remove('is-done');
+      }
       if (mannequinImg) mannequinImg.style.transform = '';
       if (dummyNoteBtn) {
         dummyNoteBtn.hidden = true;
@@ -1029,11 +1066,31 @@ export function createChainsS3Demo(): LabDemo {
 
     root.querySelector<HTMLButtonElement>('[data-action="reset"]')?.addEventListener('click', handleReset);
 
-    // Clic sur le coffre
-    root.querySelector<HTMLButtonElement>('[data-gag="chest"]')?.addEventListener('click', () => {
+    // Clic sur le coffre : ne s'ouvre qu'au clic une fois les 4 chaînes tombées, puis passe en sandwich ouvert (back / loot / front)
+    chestHit?.addEventListener('click', () => {
+      if (chestLooted) return;
       if (chestUnlocked) {
+        chestLooted = true;
+        chestHit.classList.add('is-done');
+        chestHit.style.pointerEvents = 'none';
+        if (chestImg) chestImg.hidden = true;
+        if (chestOpenBack) chestOpenBack.hidden = false;
+        if (chestLootEl) chestLootEl.hidden = false;
+        if (chestOpenFront) chestOpenFront.hidden = false;
+
+        const openLayers = [chestOpenBack, chestOpenFront].filter(
+          (el): el is HTMLImageElement => el !== null,
+        );
+        if (openLayers.length > 0) {
+          const openAnim = animate(openLayers, {
+            scale: [0.97, 1.03, 1],
+            duration: motionDuration(240),
+            ease: 'outQuad',
+          });
+          activeTimelines.push(openAnim);
+        }
         setStatus(
-          'Coffre ouvert ! Tu récupères : Registre des rondes (preuve), Clé des cachots et Manivelle en bronze !',
+          'Coffre ouvert ! Les récompenses (Registre des rondes, Clé des cachots, Manivelle) apparaîtront ici à l’intérieur.',
           'ok',
         );
       } else {
@@ -1048,6 +1105,7 @@ export function createChainsS3Demo(): LabDemo {
     heaumeHit?.addEventListener('click', () => {
       if (heaumeFallen || !heaumeImg) return;
       heaumeFallen = true;
+      heaumeHit.classList.add('is-done');
       heaumeHit.style.pointerEvents = 'none';
       const tl = createTimeline();
       tl.add(heaumeImg, {
@@ -1064,7 +1122,7 @@ export function createChainsS3Demo(): LabDemo {
     });
 
     // Gag 2 : Mannequin qui se balance de plus en plus fort au fil des clics et lâche une note d'indice
-    root.querySelector<HTMLButtonElement>('[data-gag="mannequin"]')?.addEventListener('click', () => {
+    mannequinHit?.addEventListener('click', () => {
       dummyEnergy = Math.min(1.4, dummyEnergy + 0.34);
       // Alterne / amplifie dans le sens du balancement pour un ressenti naturel
       const pushDir =
@@ -1078,6 +1136,7 @@ export function createChainsS3Demo(): LabDemo {
 
       if (!dummyNoteDropped && dummyEnergy >= 1.15) {
         dummyNoteDropped = true;
+        mannequinHit.classList.add('is-done');
         if (dummyNoteBtn) {
           dummyNoteBtn.hidden = false;
           const dropAnim = animate(dummyNoteBtn, {
