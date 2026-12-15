@@ -50,7 +50,7 @@ function boxStyle(b: LayerBox): string {
 function art(name: string, cls = 's4-art', style = ''): string {
   return `<img class="${cls}" data-art="${name}" src="${asset(`salle4/${name}.webp`)}" alt="" style="${style}">`;
 }
-function bindPlaceholders(scope: HTMLElement): void {
+export function bindPlaceholders(scope: HTMLElement): void {
   for (const img of scope.querySelectorAll<HTMLImageElement>('img[data-art]:not([data-ph])')) {
     img.dataset.ph = '1';
     const swap = (): void => {

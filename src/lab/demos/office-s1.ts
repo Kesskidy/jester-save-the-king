@@ -74,7 +74,7 @@ export function createOfficeS1Demo(): LabDemo {
         </div>
       </div>
       <div class="s1-wrap">
-        <div class="s1-scene" data-slot="scene">
+        <div class="s1-scene is-candlelit" data-slot="scene">
           <img class="s1-bg" src="${asset('salle1/salle1_fond.webp')}" alt="L'office de service">
           <button type="button" class="s1-bon" hidden aria-label="Bon de réception" style="left:${torchon.x - 0.5}%;top:${torchon.y + 6}%;width:${torchon.w + 1}%">
             Banquet du soir<br>${BANQUET_ORDER_SPICES.join('<br>')}

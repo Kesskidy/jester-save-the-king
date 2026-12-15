@@ -265,7 +265,7 @@ body,
   0%, 100% { opacity: 0.8; } 18% { opacity: 1; } 31% { opacity: 0.6; } 52% { opacity: 0.95; } 67% { opacity: 0.7; } 83% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .s1-dark::before, .s1-dark::after { animation: none; } }
 /* Le bougeoir remplace le curseur ; la mèche (43.5 % de la largeur, bord haut) suit le pointeur. */
-.s1-scene, .s1-scene > :not(.s1-zoom), .s1-scene > :not(.s1-zoom) * { cursor: none !important; }
+.s1-scene.is-candlelit, .s1-scene.is-candlelit > :not(.s1-zoom), .s1-scene.is-candlelit > :not(.s1-zoom) * { cursor: none !important; }
 .s1-candle { position: absolute; left: 0; top: 0; z-index: 9; width: 7cqw; margin-left: -3.05cqw; pointer-events: none; opacity: 0; }
 .s1-candle.is-lit { opacity: 1; }
 .s1-scene:has(.s1-zoom:not([hidden])) .s1-candle { display: none; }
@@ -370,7 +370,6 @@ body,
 .s2-chef-hit:not(.s1-hot) { pointer-events: none; }
 .s2-chef-hit.s1-hot:hover + .s2-chef, .s2-chef-hit.s1-hot:focus-visible + .s2-chef { filter: drop-shadow(0 0 6px #f4b942) brightness(1.1); }
 
-<<<<<<< HEAD
 /* Salle 4 : cachots, marionnette et dialogue */
 .s4-scene .s1-bg.s4-ph { background: radial-gradient(ellipse at 45% 40%, #3b3f47, #15171b 75%); }
 .s4-ph { display: grid; place-items: center; padding: 4px; background: rgba(90, 110, 140, 0.35); border: 2px dashed #8fa3c0; border-radius: 4px; color: #dce6f5; font: 11px / 1.2 monospace; text-align: center; word-break: break-all; }
@@ -404,10 +403,7 @@ body,
 .s1-vial img { height: min(260px, 40dvh); }
 .s1-hallmark { font-size: 28px; color: #f4b942; letter-spacing: 2px; }
 
-/* Salle 3 : salle des armes (hover doré unifié S1/S2 + gags au premier plan devant les blasons) */
-=======
 /* Salle 3 : salle des armes (hover doré unifié S1/S2 ; .is-done désactive le halo sur les éléments consommés) */
->>>>>>> 09bc341d984348c7c1b780b9ccefbb47ce7a3ac7
 .s3-shield img { transition: filter 120ms ease; }
 .s3-shield:not(.is-done):hover img, .s3-shield:not(.is-done):focus-visible img { filter: drop-shadow(0 0 6px #f4b942) brightness(1.1); }
 .s3-shield.is-done { cursor: default !important; }
@@ -431,3 +427,76 @@ body,
 .s3-note-modal[hidden] { display: none; }
 .s3-note-card { max-width: 360px; padding: 20px 24px; background: #f0e0b8; color: #2a1a0e; border: 3px solid #7a5a32; border-radius: 6px; box-shadow: 0 8px 24px #000c; font: 16px / 1.5 Georgia, serif; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .s3-shield img, .s3-gag-img, .s3-chest-img, .s3-note-drop { transition: none; } }
+
+/* Salle 6 : cabinet du Chambellan (tenture, audit à la balance, coffret, sortie du Chambellan) */
+.s6-curtain { position: absolute; inset: 0; z-index: 15; cursor: grab; touch-action: none; display: grid; place-items: end center;
+  background: linear-gradient(90deg, #0008, #0000 20%, #0000 80%, #0008), repeating-linear-gradient(90deg, #5a0f16 0 3%, #7d1c25 3% 5.5%, #470a10 5.5% 8%); }
+.s6-curtain:active { cursor: grabbing; }
+.s6-curtain:focus-visible { outline: 3px solid #f4b942; outline-offset: -3px; }
+.s6-curtain[hidden] { display: none; }
+.s6-curtain-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.s6-curtain .s4-ph { place-items: start; background: none; border: 0; color: #f0e0b866; }
+.s6-curtain-tip { position: relative; margin-bottom: 6%; padding: 8px 16px; border-radius: 20px; background: #000a; color: #f0e0b8; font: 700 clamp(13px, 1.6cqw, 20px) Georgia, serif; pointer-events: none; }
+.s6-passage { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; border-radius: 50% 50% 0 0 / 22% 22% 0 0; }
+.s6-chamberlain { position: absolute; bottom: 2%; left: 25%; height: 70%; opacity: 0; transform-origin: 50% 100%; }
+.s6-exit-hit { border-radius: 50% 50% 0 0 / 22% 22% 0 0; }
+.s6-exit-hit.s1-hot:hover, .s6-exit-hit.s1-hot:focus-visible { box-shadow: inset 0 0 40px 8px #f4b94299; }
+.s6-doc { max-width: 520px; padding: 24px 30px; background: #f0e0b8; color: #2a1a0e; font: 18px / 1.5 Georgia, serif; text-align: left; }
+.s6-doc-item { cursor: zoom-in; font: inherit; }
+.s6-seal { width: 22px; height: 22px; flex: none; }
+.s6-seal circle { fill: #9b1c1c; stroke: #5c0e0e; stroke-width: 1; }
+.s6-seal g { fill: none; stroke: #f3e3c0; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.s6-seal.is-gold circle { fill: #c9962c; stroke: #7a5a12; }
+
+.s6-audit { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; text-align: left; }
+.s6-audit-tip { font-size: 13px !important; color: #d9c7a0; }
+.s6-ledger { display: flex; flex-direction: column; gap: 6px; padding: 12px; overflow: auto; background: #efe0b9; color: #2a1a0e; border-radius: 4px; box-shadow: inset 0 0 30px #a0784055; font: 16px / 1.3 Georgia, serif; }
+.s6-ledger-head { display: flex; flex-direction: column; font-weight: 700; font-size: 18px; border-bottom: 2px solid #7a5a32; padding-bottom: 4px; }
+.s6-ledger-head small { font-weight: 400; font-style: italic; font-size: 14px; }
+.s6-line { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px; border: 2px dashed #a0784066; border-radius: 4px; cursor: pointer; }
+.s6-line.is-active { border-style: solid; border-color: #b8860b; background: #f7ecd0; }
+.s6-line.is-drop-hover { outline: 3px solid #38b000 !important; }
+.s6-line:focus-visible { outline: 3px solid #f4b942; }
+.s6-line-label { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.s6-line-amount { font-weight: 700; }
+.s6-line-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; min-height: 26px; }
+.s6-line.is-barred .s6-line-label span, .s6-line.is-barred .s6-line-amount { text-decoration: line-through 2px #3a2410; }
+.s6-blot { position: absolute; right: 22%; top: 2px; width: 34px; height: 26px; border-radius: 48% 52% 40% 60%; background: radial-gradient(circle at 40% 40%, #1d1612, #0d0a08 70%); opacity: 0.85; pointer-events: none; }
+.s6-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 3px; border: 1px solid #7a5a32; border-radius: 12px; background: #fff8e6; color: #2a1a0e; font: 700 13px Georgia, serif; cursor: pointer; }
+.s6-chip .s6-seal { width: 18px; height: 18px; }
+.s6-side { display: grid; grid-template-rows: auto 1fr; gap: 10px; min-height: 0; }
+.s6-balance { padding: 8px 10px; border-radius: 4px; background: #1c120b; border: 1px solid #5a3a22; }
+.s6-balance-title { font: 700 15px Georgia, serif; text-align: center; }
+.s6-balance-caption { min-height: 20px; font-size: 14px; text-align: center; color: #f4d58d; }
+.s6-scale { position: relative; height: 128px; margin: 6px auto 0; width: min(100%, 320px); }
+.s6-post { position: absolute; left: calc(50% - 4px); top: 12px; bottom: 0; width: 8px; border-radius: 4px; background: linear-gradient(90deg, #8a6a1c, #e2b84a, #8a6a1c); }
+.s6-post::after { content: ''; position: absolute; left: -30px; right: -30px; bottom: 0; height: 8px; border-radius: 4px 4px 0 0; background: #b8902e; }
+.s6-beam { position: absolute; left: 15%; width: 70%; top: 14px; height: 6px; border-radius: 3px; background: #d9a441; transform-origin: 50% 50%; }
+.s6-pan { position: absolute; top: 20px; width: 26%; height: 72px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; color: #f0e0b8; font-size: 12px; }
+.s6-pan.is-left { left: 2%; }
+.s6-pan.is-right { right: 2%; }
+.s6-pan::before { content: ''; position: absolute; top: 0; left: 50%; width: 1px; height: 30px; background: #d9a441; }
+.s6-pan::after { content: ''; position: absolute; left: 0; right: 0; top: 30px; height: 8px; border-radius: 0 0 50% 50%; background: #d9a441; }
+.s6-pan-label { font-size: 11px; opacity: 0.8; }
+.s6-pan b { font: 700 14px Georgia, serif; }
+.s6-coins { position: absolute; bottom: calc(100% - 30px); left: 50%; width: 38px; margin-left: -19px; display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 1px; }
+.s6-coin { width: 16px; height: 6px; border-radius: 50%; background: radial-gradient(ellipse at 40% 35%, #fff1a8, #d4a017 60%, #8a6408); box-shadow: 0 1px 0 #5c4306; }
+.s6-desk { position: relative; min-height: 180px; border-radius: 4px; background: repeating-linear-gradient(8deg, #6b4423 0 14px, #5f3b1e 14px 28px); overflow: hidden; }
+.s6-receipt { position: absolute; width: 19%; padding: 4px 5px 22px; display: flex; flex-direction: column; gap: 1px; background: #f6ecd2; color: #2a1a0e; border: 1px solid #a07840; box-shadow: 0 2px 6px #0008; font: 11px / 1.2 Georgia, serif; cursor: grab; touch-action: none; }
+.s6-receipt b { font-size: 13px; }
+.s6-receipt .s6-seal { position: absolute; right: 4px; bottom: 3px; }
+.s6-receipt .s6-date { font-style: italic; }
+.s6-receipt.is-selected { outline: 3px solid #f4b942; z-index: 2; }
+.s6-receipt:focus-visible { outline: 3px solid #8ce99a; z-index: 2; }
+.s6-receipt.is-dragging { opacity: 0.35; }
+
+.s6-lock { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.s6-lock-art { width: min(200px, 30dvh); }
+.s6-wheels { display: flex; gap: 10px; }
+.s6-wheel { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.s6-wheel-btn { width: 32px; height: 26px; padding: 0; border: 2px solid #2a1c10; border-radius: 6px; background: #d9a441; color: #2a1c10; cursor: pointer; }
+.s6-digit { width: 48px; height: 58px; display: grid; place-items: center; border: 3px solid #5a3a22; border-radius: 6px; background: linear-gradient(#0008, #0000 30%, #0000 70%, #0008), #e2d3ad; color: #2a1a0e; font: 700 34px Georgia, serif; }
+.s6-digit:focus-visible { outline: 3px solid #f4b942; }
+.s6-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
+.s6-rewards figure { margin: 0; width: 180px; display: flex; flex-direction: column; align-items: center; gap: 8px; font: 15px / 1.35 Georgia, serif; }
+.s6-reward-art { width: 140px; height: 140px; object-fit: contain; }

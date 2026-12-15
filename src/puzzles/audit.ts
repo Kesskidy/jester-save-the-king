@@ -113,3 +113,37 @@ export function auditGaps(
     code: nonZeroGaps.join(''),
   };
 }
+
+export interface PlacedLineTotal {
+  id: AuditCategoryId;
+  declaredAmount: number;
+  receiptsSum: number;
+  gap: number;
+}
+
+/**
+ * Totaux tels que le joueur les a posés (quittance → ligne), sans filtrer les pièges :
+ * une quittance piège posée fausse vraiment l'écart, c'est au joueur de la repérer.
+ */
+export function placedTotals(
+  entries: readonly LedgerEntry[],
+  receipts: readonly SupplierReceipt[],
+  placements: ReadonlyMap<string, AuditCategoryId>,
+): PlacedLineTotal[] {
+  return entries.map((entry) => {
+    const receiptsSum = receipts
+      .filter((r) => placements.get(r.id) === entry.id)
+      .reduce((sum, r) => sum + r.amount, 0);
+    return { id: entry.id, declaredAmount: entry.declaredAmount, receiptsSum, gap: entry.declaredAmount - receiptsSum };
+  });
+}
+
+/** Cadenas du coffret : la suite des écarts non nuls du vrai audit (jamais écrite en clair). */
+export function checkAuditCode(digits: readonly number[]): boolean {
+  return digits.join('-') === auditGaps(ROOM6_LEDGER, ROOM6_RECEIPTS).nonZeroGaps.join('-');
+}
+
+/** Le joueur pressé tape la date du décret (17 / 12) : on le lui fait remarquer. */
+export function isDecreeDateLure(digits: readonly number[]): boolean {
+  return ['171', '172', '712', '121', '217'].includes(digits.join(''));
+}
