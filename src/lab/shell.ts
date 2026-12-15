@@ -9,6 +9,7 @@ import { createCrankTunnelS5Demo } from './demos/crank-tunnel-s5';
 import { createKitchenS2Demo } from './demos/kitchen-s2';
 import { createInventoryDndDemo } from './demos/inventory-dnd';
 import { createOfficeS1Demo } from './demos/office-s1';
+import { createPouchCraftDemo } from './demos/pouch-craft';
 import { createPuppetCaesarS4Demo } from './demos/puppet-caesar-s4';
 import { createStealthReflexDemo } from './demos/stealth-reflex-s2-s7';
 
@@ -19,6 +20,7 @@ export function mountLabShell(container: HTMLElement): void {
     createCookS2Demo(),
     createCellS4Demo(),
     createChainsS3Demo(),
+    createPouchCraftDemo(),
     createInventoryDndDemo(),
     createCandleKeyS1Demo(),
     createPuppetCaesarS4Demo(),

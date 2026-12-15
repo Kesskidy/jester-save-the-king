@@ -1,5 +1,5 @@
 import { animate, createTimeline } from 'animejs';
-import { asset } from '../../engine/assets';
+import { asset, ensureGameFonts } from '../../engine/assets';
 import {
   createChainCanvasRenderer,
   createChainInstance,
@@ -70,10 +70,12 @@ const LEVER_POS_PCT = {
 const SNAP_MARGIN_X_RATIO = 0.14;
 const SNAP_MARGIN_Y_RATIO = 0.12;
 
-/** Indice secret lâché par le mannequin après plusieurs clics rapides */
-const DUMMY_CLUE_TITLE = 'Note froissée (tombée du mannequin)';
-const DUMMY_CLUE_TEXT =
-  '« Note du Connétable : le seigneur du Sanglier a déclaré forfait pour maladie. Seules quatre places comptent — et le Corbeau siège immédiatement à droite du Cerf. »';
+/** Indice secret griffonné sur le papier froissé lâché par le mannequin */
+const DUMMY_CLUE_LINES: readonly string[] = [
+  'Si tu tombes sur ce mot, tu cherches sûrement comme moi à ouvrir le coffre du Connétable.',
+  "J'ai trouvé un levier caché derrière le heaume, mais il n'actionne rien...",
+  'Bonne chance !',
+];
 
 interface ShieldBody {
   id: ShieldId;
@@ -105,6 +107,7 @@ export function createChainsS3Demo(): LabDemo {
   }
 
   function mount(root: HTMLElement): void {
+    ensureGameFonts();
     rootEl = root;
     const slots: Array<ShieldId | null> = [null, null, null, null];
     const bodies = new Map<ShieldId, ShieldBody>();
@@ -134,6 +137,13 @@ export function createChainsS3Demo(): LabDemo {
     const CHEST_CLOSED_SRC = asset('salle3/salle3_obj_coffre-connetable.webp');
     const CHEST_OPEN_BACK_SRC = asset('salle3/salle3_obj_coffre-connetable_ouvert-back.webp');
     const CHEST_OPEN_FRONT_SRC = asset('salle3/salle3_obj_coffre-connetable_ouvert-front.webp');
+    const MANIVELLE_SRC = asset('salle3/salle3_obj_manivelle.webp');
+    const CLE_CACHOTS_SRC = asset('salle3/salle3_obj_cle-cachots.webp');
+    const REGISTRE_RONDES_SRC = asset('salle3/salle3_obj_registre-rondes.webp');
+    const PAPER_BALL_SRC = asset('salle3/salle3_obj_boule-papier.webp');
+    const PAPER_SHEET_SRC = asset('salle3/salle3_ui_papier-froisse.webp');
+
+    const collectedLoot = new Set<string>();
 
     root.innerHTML = `
       <div class="lab-hud">
@@ -178,8 +188,21 @@ export function createChainsS3Demo(): LabDemo {
                alt="" draggable="false" style="transform-origin:50% 77%;" />
           <img class="s3-chest-img" data-slot="chest-open-back" src="${CHEST_OPEN_BACK_SRC}"
                alt="" draggable="false" hidden style="transform-origin:50% 77%;" />
-          <!-- Conteneur dédié aux futurs objets à l'intérieur du coffre (entre back z 7 et front z 9) -->
-          <div class="s3-chest-loot" data-slot="chest-loot" hidden></div>
+          <!-- Conteneur dédié aux 3 récompenses à l'intérieur du coffre (entre back z 7 et front z 9) -->
+          <div class="s3-chest-loot" data-slot="chest-loot" hidden>
+            <button type="button" class="s3-loot-item s3-loot-manivelle" data-loot="manivelle"
+                    aria-label="Prendre la manivelle en bronze">
+              <img src="${MANIVELLE_SRC}" alt="Manivelle en bronze" draggable="false" />
+            </button>
+            <button type="button" class="s3-loot-item s3-loot-cle" data-loot="cle-cachots"
+                    aria-label="Prendre la clé des cachots">
+              <img src="${CLE_CACHOTS_SRC}" alt="Clé des cachots" draggable="false" />
+            </button>
+            <button type="button" class="s3-loot-item s3-loot-registre" data-loot="registre-rondes"
+                    aria-label="Prendre le registre des rondes (preuve)">
+              <img src="${REGISTRE_RONDES_SRC}" alt="Registre des rondes" draggable="false" />
+            </button>
+          </div>
           <img class="s3-chest-front" data-slot="chest-open-front" src="${CHEST_OPEN_FRONT_SRC}"
                alt="" draggable="false" hidden style="transform-origin:50% 77%;" />
 
@@ -197,19 +220,21 @@ export function createChainsS3Demo(): LabDemo {
           <!-- 4 chaînes de scellage par-dessus le coffre (z-index 11) qui tombent une par une à la résolution -->
           <canvas data-slot="seal-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:11;"></canvas>
 
-          <!-- Papier d'indice lâché par le mannequin -->
+          <!-- Boule de papier lâchée par le mannequin (z-index au-dessus de tous les éléments de la scène) -->
           <button type="button" class="s3-note-drop" data-slot="dummy-note" hidden
-                  aria-label="Lire la note tombée du mannequin"
-                  style="left:75%;top:78%;">
-            📜 Note froissée
+                  aria-label="Ramasser et déplier la boule de papier tombée du mannequin"
+                  style="left:74%;top:80%;">
+            <img src="${PAPER_BALL_SRC}" alt="" draggable="false" />
           </button>
 
-          <!-- Modale de lecture de la note -->
-          <div class="s3-note-modal" data-slot="note-modal" hidden>
-            <div class="s3-note-card">
-              <strong style="display:block;margin-bottom:8px;">${DUMMY_CLUE_TITLE}</strong>
-              <p style="margin:0 0 14px;">${DUMMY_CLUE_TEXT}</p>
-              <button type="button" class="lab-btn is-primary" data-action="close-note">Fermer</button>
+          <!-- Modale RP : papier froissé déplié avec texte manuscrit intégré dans le grain -->
+          <div class="s3-note-modal" data-slot="note-modal" hidden role="dialog" aria-modal="true" aria-label="Note manuscrite froissée">
+            <div class="s3-note-sheet" data-slot="note-sheet">
+              <img class="s3-note-paper" src="${PAPER_SHEET_SRC}" alt="" draggable="false" />
+              <div class="s3-note-ink">
+                ${DUMMY_CLUE_LINES.map((line, i) => `<p class="s3-note-line is-line-${i}">${line}</p>`).join('')}
+              </div>
+              <button type="button" class="s3-note-close" data-action="close-note" aria-label="Replier la note">×</button>
             </div>
           </div>
         </div>
@@ -237,6 +262,7 @@ export function createChainsS3Demo(): LabDemo {
     const mannequinHit = root.querySelector<HTMLButtonElement>('[data-gag="mannequin"]');
     const dummyNoteBtn = root.querySelector<HTMLButtonElement>('[data-slot="dummy-note"]');
     const noteModalEl = root.querySelector<HTMLElement>('[data-slot="note-modal"]');
+    const noteSheetEl = root.querySelector<HTMLElement>('[data-slot="note-sheet"]');
 
     if (!arena || !canvas || !sealCanvas || !shieldsLayer) return;
 
@@ -1011,6 +1037,13 @@ export function createChainsS3Demo(): LabDemo {
       if (chestOpenBack) chestOpenBack.hidden = true;
       if (chestOpenFront) chestOpenFront.hidden = true;
       if (chestLootEl) chestLootEl.hidden = true;
+      collectedLoot.clear();
+      chestLootEl?.querySelectorAll<HTMLButtonElement>('[data-loot]').forEach((btn) => {
+        btn.hidden = false;
+        btn.disabled = false;
+        btn.style.opacity = '';
+        btn.style.transform = '';
+      });
       mannequinHit?.classList.remove('is-done');
       for (const b of bodies.values()) {
         b.el.classList.remove('is-done');
@@ -1089,8 +1122,20 @@ export function createChainsS3Demo(): LabDemo {
           });
           activeTimelines.push(openAnim);
         }
+        const lootBtns = chestLootEl
+          ? Array.from(chestLootEl.querySelectorAll<HTMLButtonElement>('[data-loot]'))
+          : [];
+        if (lootBtns.length > 0) {
+          const lootAnim = animate(lootBtns, {
+            y: [22, 0],
+            opacity: [0, 1],
+            duration: motionDuration(300),
+            ease: 'outBack',
+          });
+          activeTimelines.push(lootAnim);
+        }
         setStatus(
-          'Coffre ouvert ! Les récompenses (Registre des rondes, Clé des cachots, Manivelle) apparaîtront ici à l’intérieur.',
+          'Coffre ouvert ! Clique sur les 3 objets dedans pour les récupérer : Manivelle en bronze, Clé des cachots et Registre des rondes.',
           'ok',
         );
       } else {
@@ -1099,6 +1144,40 @@ export function createChainsS3Demo(): LabDemo {
         }
         setStatus('Pas de serrure… Le coffre est maintenu fermé par ces 4 chaînes reliées aux blasons.');
       }
+    });
+
+    const LOOT_LABELS: Record<string, string> = {
+      manivelle: 'Manivelle en bronze (inventaire — servira en salle 5)',
+      'cle-cachots': 'Clé des cachots (inventaire — ouvre la salle 4)',
+      'registre-rondes': 'Registre des rondes (preuve — disculpe le Connétable en salle 7)',
+    };
+    chestLootEl?.querySelectorAll<HTMLButtonElement>('[data-loot]').forEach((btn) => {
+      const lootId = btn.dataset.loot;
+      if (!lootId) return;
+      btn.addEventListener('click', () => {
+        if (collectedLoot.has(lootId)) return;
+        collectedLoot.add(lootId);
+        btn.disabled = true;
+        const takeAnim = animate(btn, {
+          y: [0, -28],
+          scale: [1, 1.15],
+          opacity: [1, 0],
+          duration: motionDuration(260),
+          ease: 'outQuad',
+          onComplete: () => {
+            btn.hidden = true;
+          },
+        });
+        activeTimelines.push(takeAnim);
+        const remaining = 3 - collectedLoot.size;
+        const label = LOOT_LABELS[lootId] ?? lootId;
+        setStatus(
+          remaining === 0
+            ? `Récupéré : ${label}. Le coffre est vidé — direction les cachots (Salle 4) !`
+            : `Récupéré : ${label}. Encore ${remaining} objet(s) dans le coffre.`,
+          'ok',
+        );
+      });
     });
 
     // Gag 1 : Heaume + support qui bascule et tombe au clic (dégage la place du futur levier)
@@ -1140,16 +1219,17 @@ export function createChainsS3Demo(): LabDemo {
         if (dummyNoteBtn) {
           dummyNoteBtn.hidden = false;
           const dropAnim = animate(dummyNoteBtn, {
-            y: [-90, 0],
-            x: [-18, 8],
-            rotate: [-22, 6],
+            y: [-130, 0],
+            x: [26, 0],
+            rotate: [-165, 14],
+            scale: [0.65, 1],
             opacity: [0, 1],
-            duration: motionDuration(520),
+            duration: motionDuration(620),
             ease: 'outBounce',
           });
           activeTimelines.push(dropAnim);
         }
-        setStatus('Un papier froissé vient de tomber de la paille du mannequin ! Clique dessus pour le lire.', 'ok');
+        setStatus('Une boule de papier vient de tomber de la paille du mannequin ! Clique dessus pour la déplier.', 'ok');
       } else if (!dummyNoteDropped) {
         setStatus('Le mannequin vacille… quelque chose semble coincé dans sa paille (clique encore !).');
       } else {
@@ -1157,15 +1237,36 @@ export function createChainsS3Demo(): LabDemo {
       }
     });
 
-    dummyNoteBtn?.addEventListener('click', () => {
-      if (noteModalEl) noteModalEl.hidden = false;
-    });
-    root.querySelector<HTMLButtonElement>('[data-action="close-note"]')?.addEventListener('click', () => {
+    const openNoteModal = (): void => {
+      if (!noteModalEl) return;
+      noteModalEl.hidden = false;
+      if (noteSheetEl) {
+        const unfoldAnim = animate(noteSheetEl, {
+          scale: [0.82, 1],
+          rotate: [-4, -1.2],
+          opacity: [0, 1],
+          duration: motionDuration(240),
+          ease: 'outBack',
+        });
+        activeTimelines.push(unfoldAnim);
+      }
+    };
+    const closeNoteModal = (): void => {
       if (noteModalEl) noteModalEl.hidden = true;
-    });
+    };
+
+    dummyNoteBtn?.addEventListener('click', openNoteModal);
+    root.querySelector<HTMLButtonElement>('[data-action="close-note"]')?.addEventListener('click', closeNoteModal);
     noteModalEl?.addEventListener('click', (e) => {
-      if (e.target === noteModalEl) noteModalEl.hidden = true;
+      if (e.target === noteModalEl) closeNoteModal();
     });
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && noteModalEl && !noteModalEl.hidden) {
+        closeNoteModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    cleanups.push(() => window.removeEventListener('keydown', onKeyDown));
 
     const onResize = (): void => {
       backChainsRenderer?.resize();

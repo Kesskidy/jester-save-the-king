@@ -11,7 +11,7 @@
 |---|---|---|---|---|---|
 | **Salle 1 — Office** | ✅ `padlock.ts` (5 tests) | ✅ `office-s1.ts` jouable | 🟡 31 fichiers présents *(manque rat mort, seau, dessous flacon, épices sol)* | ❌ 0/3 | 🟢 Très avancée |
 | **Salle 2 — Cuisine** | ✅ `cooking.ts` + `stealth.ts` (5 tests) | ✅ `kitchen-s2.ts` + `chef-rig` jouable | 🟡 10 fichiers présents *(manque chef face/colère)* | ❌ 0/3 | 🟢 Très avancée |
-| **Salle 3 — Armes** | ✅ `seating.ts` (2 tests) | ✅ `chains-s3.ts` jouable (chaînes Verlet, blasons, gags, levier, coffre ouvert) | 🟡 14 fichiers présents *(manque 3 objets dans le coffre : registre, clé, manivelle)* | ❌ 0/2 | 🟢 Très avancée |
+| **Salle 3 — Armes** | ✅ `seating.ts` (2 tests) | ✅ `chains-s3.ts` jouable (chaînes Verlet, blasons, gags, levier, boule/note, coffre ouvert + 3 objets) | ✅ 19 fichiers présents *(100% visuel complet)* | ❌ 0/2 | 🟢 Complète (hors audio) |
 | **Salle 4 — Cachots** | ✅ `caesar.ts` + oscillation (4 tests) | 🟡 Wireframe `puppet-caesar-s4.ts` | ❌ 0 fichier dans le repo *(à déposer/convertir)* | ❌ 0/4 | 🟠 Prototype prêt, assets à poser |
 | **Salle 5 — Couloirs & Boyau** | ✅ manivelle (`interactions.ts`) | 🟡 Wireframe `crank-tunnel-s5.ts` | ❌ 0 fichier dans le repo *(prompts générés, à déposer/convertir)* | ❌ 0/5 | 🟠 Prototype prêt, assets à poser |
 | **Salle 6 — Cabinet** | ✅ `audit.ts` (1 test) | 🟡 Wireframe `balance-s6.ts` | ❌ 0 fichier dans le repo *(prompts générés sauf Chambellan)* | ❌ 0/2 | 🟠 Prototype prêt, assets à poser |
@@ -45,7 +45,7 @@
 
 ### Priorité 1 — Déposer & convertir en WebP les assets déjà générés
 - [ ] **Salle 1** : déposer `rat mort` (déjà dessiné) + `seau en cuivre` + `dessous du flacon (☽ III)`.
-- [ ] **Salle 3** : déposer les **3 objets à mettre dans `[data-slot="chest-loot"]`** (Registre des rondes, Clé des cachots — ou réutiliser `salle1_obj_cle.webp`, Manivelle de la S5).
+- [x] **Salle 3** : les **3 objets dans `[data-slot="chest-loot"]`** (Manivelle, Clé des cachots, Registre des rondes) + boule & papier froissé sont convertis en WebP et intégrés.
 - [ ] **Salle 4** : déposer fond cachots, barreaux, Apothicaire (3 poses), crâne, chapeau.
 - [ ] **Salle 5** : déposer galerie (+ colonnes), 5 portraits, arche du boyau, tenture, engrenage, manivelle, lambeau bleu, livre de comptes doré.
 - [ ] **Salle 6** : déposer fond cabinet (+ coffret/décret), bureau vu de dessus, balance (3 pièces) + pièce d'or, 5 sceaux fournisseurs, sceau du Chambellan taché d'or.
