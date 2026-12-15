@@ -1,5 +1,5 @@
 import { animate, type JSAnimation } from 'animejs';
-import { asset } from '../../engine/assets';
+import { asset, ensureGameFonts } from '../../engine/assets';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
 import type { LabDemo } from '../../engine/types';
 import {
@@ -68,6 +68,40 @@ const MARGIN: Record<CookingSortOrder, string> = {
 const UNIT_LABELS: Record<MedievalTimeUnit, string> = { ave: 'Un Ave', pater: 'Un Pater', miserere: 'Un Miserere' };
 const duration = (s: number): string => (s < 60 ? `${s} secondes` : `${s / 60} minute${s >= 120 ? 's' : ''}`);
 
+const BOOK_UI_SRC = asset('salle2/salle2_ui_livre-ouvert.webp');
+const SHEET_UI_SRC = asset('salle2/salle2_ui_affiche-zoom.webp');
+const CHEST_UI_SRC = asset('salle2/salle2_ui_coffre-cadenas.webp');
+const CHEST_OPEN_INSIDE_SRC = asset('salle2/salle2_obj_coffre_ouvert-inside.webp');
+const CHEST_OPEN_FRONT_SRC = asset('salle2/salle2_obj_coffre_ouvert-front.webp');
+const CHEST_OPEN_TOP_SRC = asset('salle2/salle2_obj_coffre_ouvert-top.webp');
+
+const CHEST_LOOT_ITEMS: ReadonlyArray<{
+  id: 'registre-reserve' | 'plan-table';
+  label: string;
+  invLabel: string;
+  src: string;
+}> = [
+  {
+    id: 'registre-reserve',
+    label: 'Prendre le registre de la réserve (preuve)',
+    invLabel: 'Registre de la réserve (preuve)',
+    src: asset('salle2/salle2_obj_registre-reserve.webp'),
+  },
+  {
+    id: 'plan-table',
+    label: 'Prendre le plan de table officiel',
+    invLabel: 'Plan de table officiel',
+    src: asset('salle2/salle2_obj_plan-table.webp'),
+  },
+];
+
+/** Coordonnées exactes (%) des 3 fenêtres du cadenas dans salle2_ui_coffre-cadenas.webp (1080×849) */
+const PADLOCK_SLOTS_PCT: ReadonlyArray<{ left: number; top: number; width: number; height: number }> = [
+  { left: 41.67, top: 69.14, width: 4.17, height: 8.48 },
+  { left: 48.06, top: 69.14, width: 3.7, height: 8.48 },
+  { left: 54.07, top: 69.14, width: 4.17, height: 8.48 },
+];
+
 function boxStyle(b: LayerBox): string {
   return `left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%`;
 }
@@ -99,11 +133,11 @@ export function createKitchenS2Demo(): LabDemo {
   }
 
   function mount(root: HTMLElement): void {
+    ensureGameFonts();
     rootEl = root;
     let order: CookingSortOrder = 'asc';
     let hidden = true; // le Bouffon entre par l'entrée de service, déjà accroupi derrière le tonneau
     let panel: Panel | null = null;
-    let tab: TabId = 'potage';
     let running = true; // false : expulsé, ou coffre ouvert
     let won = false;
     let frozen = false; // triche : le chef ne se retourne plus
@@ -119,6 +153,7 @@ export function createKitchenS2Demo(): LabDemo {
     let transitionToken = 0;
     let caughtTimer: number | null = null;
     const dials = [0, 0, 0];
+    const collectedLoot = new Set<string>();
     const inventory: string[] = [];
 
     cleanups.push(() => {
@@ -153,7 +188,22 @@ export function createKitchenS2Demo(): LabDemo {
           ${deco('salle2_obj_meubles')}
           ${hot('salle2_obj_affiche', 'Table des temps de cuisson, épinglée au mur', 'affiche')}
           ${hot('salle2_obj_livre', 'Livre de recettes du Maître Queux', 'livre')}
-          ${hot('salle2_obj_coffre', 'Coffre à épices verrouillé', 'coffre')}
+          <button type="button" class="s1-layer s1-hot" data-slot="chest-closed" data-open="coffre" aria-label="Coffre à épices verrouillé" style="${boxStyle(ROOM2_LAYOUT.salle2_obj_coffre)}"><img src="${asset('salle2/salle2_obj_coffre.webp')}" alt=""></button>
+          <!-- Coffre ouvert en sandwich : inside (z1) → objets dedans (z2) → front (z3) + top (z4) -->
+          <div class="s2-chest-open" data-slot="chest-open" hidden>
+            <img class="s2-chest-layer is-inside" src="${CHEST_OPEN_INSIDE_SRC}" alt="" draggable="false" />
+            <div class="s2-chest-loot" data-slot="chest-loot">
+              ${CHEST_LOOT_ITEMS.map(
+                (item) => `
+                <button type="button" class="s2-loot-item is-${item.id}" data-loot="${item.id}"
+                        aria-label="${item.label}">
+                  <img src="${item.src}" alt="${item.invLabel}" draggable="false" />
+                </button>`,
+              ).join('')}
+            </div>
+            <img class="s2-chest-layer is-front" src="${CHEST_OPEN_FRONT_SRC}" alt="" draggable="false" />
+            <img class="s2-chest-layer is-top" data-slot="chest-top" src="${CHEST_OPEN_TOP_SRC}" alt="" draggable="false" />
+          </div>
           ${deco('salle2_obj_mortier')}
           <button type="button" class="s1-layer s2-chef-hit" data-slot="chef-hit" aria-label="Le Maître Queux" aria-hidden="true" tabindex="-1" style="${boxStyle(chef)}"></button>
           <!-- 4 vidéos WebM VP9 alpha empilées plein cadre 16:9 : préchargées pour des transitions 0 flash -->
@@ -168,7 +218,7 @@ export function createKitchenS2Demo(): LabDemo {
           ${hot('salle2_obj_tonneau', 'Se cacher derrière le tonneau (Espace)', 'hide')}
           <div class="s2-hidden-tag">Caché derrière le tonneau</div>
           <div class="s2-alert" data-slot="alert" role="alert" hidden></div>
-          <div class="s2-panel" data-slot="panel" hidden></div>
+          <div class="s2-overlay" data-slot="panel" hidden></div>
           <div class="s1-exit s2-out" data-slot="out" hidden></div>
         </div>
         <div class="s1-inventory" data-slot="inventory" aria-label="Inventaire"></div>
@@ -184,6 +234,10 @@ export function createKitchenS2Demo(): LabDemo {
     const outEl = $('out');
     const timerEl = $('timer');
     const statusEl = $('status');
+    const chestClosedEl = $<HTMLButtonElement>('chest-closed');
+    const chestOpenEl = $('chest-open');
+    const chestTopEl = $('chest-top');
+    const chestLootEl = $('chest-loot');
     const muteBtn = root.querySelector<HTMLButtonElement>('[data-action="mute"]');
 
     const videos: Record<ChefClip, HTMLVideoElement> = {
@@ -397,38 +451,79 @@ export function createKitchenS2Demo(): LabDemo {
     function renderPanel(): void {
       panelEl.hidden = panel === null;
       scene.classList.toggle('is-hidden', hidden);
-      if (!panel) return;
-      const close = '<button type="button" class="lab-btn s2-close" data-action="close" aria-label="Fermer">×</button>';
+      if (!panel) {
+        panelEl.innerHTML = '';
+        return;
+      }
+
       if (panel === 'livre') {
-        const current = BOOK_TABS.find((b) => b.id === tab)!;
-        panelEl.innerHTML = `${close}
-          <div class="s2-tabs" role="tablist">${BOOK_TABS.map((b) => `<button type="button" role="tab" class="s2-tab" data-tab="${b.id}" aria-selected="${b.id === tab}">${b.title}</button>`).join('')}</div>
-          <div class="s2-page" role="tabpanel">
-            <h3>${current.title}</h3>
-            <ol>${current.lines.map((l) => `<li>${l}</li>`).join('')}</ol>
-            ${tab === 'hypocras' ? `<p class="s2-margin">${MARGIN[order]}</p>` : ''}
+        const potage = BOOK_TABS[0];
+        const tourte = BOOK_TABS[1];
+        const hypocras = BOOK_TABS[2];
+        panelEl.innerHTML = `
+          <div class="s2-rp-book" role="dialog" aria-label="Livre de recettes du Maître Queux">
+            <img class="s2-rp-art" src="${BOOK_UI_SRC}" alt="" draggable="false" />
+            <div class="s2-book-page is-left">
+              <section class="s2-recipe">
+                <h3>${potage.title}</h3>
+                <ul>${potage.lines.map((l) => `<li>${l}</li>`).join('')}</ul>
+              </section>
+              <hr class="s2-ink-rule" />
+              <section class="s2-recipe">
+                <h3>${tourte.title}</h3>
+                <ul>${tourte.lines.map((l) => `<li>${l}</li>`).join('')}</ul>
+              </section>
+            </div>
+            <div class="s2-book-page is-right">
+              <div class="s2-bookmark-guard" aria-hidden="true"></div>
+              <section class="s2-recipe">
+                <h3>${hypocras.title}</h3>
+                <ul>${hypocras.lines.map((l) => `<li>${l}</li>`).join('')}</ul>
+              </section>
+              <p class="s2-book-margin">${MARGIN[order]}</p>
+            </div>
           </div>`;
       } else if (panel === 'affiche') {
-        panelEl.innerHTML = `${close}
-          <div class="s2-page"><h3>Temps de cuisson</h3>
-            <ul>${(Object.keys(MEDIEVAL_UNIT_SECONDS) as MedievalTimeUnit[]).map((u) => `<li><b>${UNIT_LABELS[u]}</b> = ${duration(MEDIEVAL_UNIT_SECONDS[u])}</li>`).join('')}</ul>
+        panelEl.innerHTML = `
+          <div class="s2-rp-sheet" role="dialog" aria-label="Table des temps de cuisson">
+            <img class="s2-rp-art" src="${SHEET_UI_SRC}" alt="" draggable="false" />
+            <div class="s2-sheet-ink">
+              <h3>Temps de cuisson</h3>
+              <ul>
+                ${(Object.keys(MEDIEVAL_UNIT_SECONDS) as MedievalTimeUnit[])
+                  .map(
+                    (u) =>
+                      `<li><span class="s2-unit-name">${UNIT_LABELS[u]}</span><span class="s2-unit-val">${duration(MEDIEVAL_UNIT_SECONDS[u])}</span></li>`,
+                  )
+                  .join('')}
+              </ul>
+            </div>
           </div>`;
       } else if (won) {
-        panelEl.innerHTML = `${close}
-          <div class="s2-page"><h3>Le coffre à épices est ouvert</h3>
-            <p>Sous les sachets de safran : le <b>registre de la réserve</b> et le <b>plan de table officiel</b>, « Établi par le Chambellan », scellé de cire rouge.</p>
+        panelEl.innerHTML = `
+          <div class="s2-rp-sheet is-loot" role="dialog" aria-label="Coffre à épices ouvert">
+            <img class="s2-rp-art" src="${SHEET_UI_SRC}" alt="" draggable="false" />
+            <div class="s2-sheet-ink">
+              <h3>Coffre ouvert</h3>
+              <p>Sous les sachets de safran reposaient le <b>registre de la réserve</b> et le <b>plan de table officiel</b>, « Établi par le Chambellan », scellé de cire rouge.</p>
+            </div>
           </div>`;
       } else {
-        panelEl.innerHTML = `${close}
-          <div class="s2-page"><h3>Coffre à épices</h3>
-            <div class="s2-dials">${dials.map((d, i) => `
-              <div class="s2-dial">
-                <button type="button" class="lab-btn" data-dial="${i}" data-step="1" aria-label="Molette ${i + 1} : plus">▲</button>
-                <span aria-live="polite">${d}</span>
-                <button type="button" class="lab-btn" data-dial="${i}" data-step="-1" aria-label="Molette ${i + 1} : moins">▼</button>
-              </div>`).join('')}
-            </div>
-            <button type="button" class="lab-btn is-primary" data-action="submit">Ouvrir</button>
+        panelEl.innerHTML = `
+          <div class="s2-rp-chest" role="dialog" aria-label="Cadenas à 3 chiffres du coffre à épices">
+            <img class="s2-rp-art" src="${CHEST_UI_SRC}" alt="" draggable="false" />
+            <button type="button" class="s2-padlock-shackle" data-action="submit"
+                    aria-label="Tirer sur l’anse du cadenas pour essayer le code"
+                    title="Tirer sur le cadenas pour ouvrir"></button>
+            ${PADLOCK_SLOTS_PCT.map(
+              (s, i) => `
+              <button type="button" class="s2-padlock-wheel" data-wheel="${i}"
+                      aria-label="Molette ${i + 1} : chiffre ${dials[i]}"
+                      title="Clic / molette pour tourner (clic droit : sens inverse)"
+                      style="left:${s.left}%;top:${s.top}%;width:${s.width}%;height:${s.height}%;">
+                <span class="s2-wheel-digit" aria-live="polite">${dials[i]}</span>
+              </button>`,
+            ).join('')}
           </div>`;
       }
     }
@@ -445,7 +540,11 @@ export function createKitchenS2Demo(): LabDemo {
       hidden = false;
       panel = p;
       renderPanel();
-      setStatus('À découvert ! Lis vite, et file au tonneau (Espace) dès que le « ! » apparaît.');
+      if (p === 'coffre' && !won) {
+        setStatus('À découvert ! Clique ou utilise la molette sur les 3 chiffres, puis clique sur l’anse du cadenas pour l’ouvrir.');
+      } else {
+        setStatus('À découvert ! Lis vite, et file au tonneau (Espace) dès que le « ! » apparaît.');
+      }
       if (running && isSpotted(phase, hidden)) caught('Tu sors de ta cachette sous son nez !');
     }
 
@@ -500,26 +599,64 @@ export function createKitchenS2Demo(): LabDemo {
       setStatus('De retour derrière le tonneau. Le chef a modifié quelque chose dans son livre…');
     }
 
+    function unlockExit(): void {
+      const door = $('door');
+      for (const el of [door, $('chef-hit')]) {
+        el.classList.add('s1-hot');
+        el.removeAttribute('aria-hidden');
+        el.tabIndex = 0;
+      }
+    }
+
+    function takeChestLoot(lootId: string): void {
+      if (collectedLoot.has(lootId)) return;
+      const meta = CHEST_LOOT_ITEMS.find((i) => i.id === lootId);
+      const btn = chestLootEl.querySelector<HTMLButtonElement>(`[data-loot="${lootId}"]`);
+      if (!meta || !btn) return;
+
+      collectedLoot.add(lootId);
+      btn.disabled = true;
+      inventory.push(meta.invLabel);
+      renderInventory();
+
+      play(btn, {
+        y: [0, -24],
+        scale: [1, 1.15],
+        opacity: [1, 0],
+        duration: 240,
+        ease: 'outQuad',
+        onComplete: () => {
+          btn.hidden = true;
+        },
+      });
+
+      const remaining = CHEST_LOOT_ITEMS.length - collectedLoot.size;
+      if (remaining === 0) {
+        unlockExit();
+        setStatus('Tout est récupéré (Registre de la réserve + Plan de table) ! File par la porte de service.', 'ok');
+      } else {
+        setStatus(`Récupéré : ${meta.invLabel}. Il reste encore 1 objet dans le coffre ouvert.`, 'ok');
+      }
+    }
+
     function submit(): void {
       if (checkCookingCode(dials, HYPOCRAS_STEPS, order)) {
         won = true;
         running = false;
+        panel = null;
         if (caughtTimer !== null) {
           window.clearTimeout(caughtTimer);
           caughtTimer = null;
         }
         startWorkingCycle();
-        inventory.push('Registre de la réserve (preuve)', 'Plan de table officiel');
-        renderInventory();
         renderPanel();
-        // la porte de service devient la sortie, avec la même surbrillance que les autres objets
-        const door = $('door');
-        for (const el of [door, $('chef-hit')]) {
-          el.classList.add('s1-hot');
-          el.removeAttribute('aria-hidden');
-          el.tabIndex = 0;
-        }
-        setStatus('Coffre ouvert ! Registre de la réserve et plan de table récupérés. File par la porte de service.', 'ok');
+        chestClosedEl.hidden = true;
+        chestOpenEl.hidden = false;
+        play(chestTopEl, { y: [8, 0], opacity: [0.6, 1], duration: 240, ease: 'outBack' });
+        chestLootEl.querySelectorAll<HTMLButtonElement>('[data-loot]').forEach((btn) => {
+          play(btn, { y: [18, 0], opacity: [0, 1], duration: 280, ease: 'outBack' });
+        });
+        setStatus('Le cadenas cède et le coffre s’ouvre ! Clique sur le Registre de la réserve et le Plan de table dedans.', 'ok');
       } else {
         caught('Le coffre claque bruyamment : mauvais code.');
       }
@@ -592,20 +729,36 @@ export function createKitchenS2Demo(): LabDemo {
       rafId = requestAnimationFrame(frame);
     }
 
+    function stepWheel(index: number, delta: number): void {
+      dials[index] = ((dials[index] ?? 0) + delta + 10) % 10;
+      const wheel = panelEl.querySelector<HTMLButtonElement>(`[data-wheel="${index}"]`);
+      const digitEl = wheel?.querySelector<HTMLElement>('.s2-wheel-digit');
+      if (wheel && digitEl) {
+        digitEl.textContent = String(dials[index]);
+        wheel.setAttribute('aria-label', `Molette ${index + 1} : chiffre ${dials[index]}`);
+        play(digitEl, { y: [delta > 0 ? 7 : -7, 0], opacity: [0.45, 1], duration: 110, ease: 'outQuad' });
+      }
+    }
+
     const onClick = (e: MouseEvent): void => {
-      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-open],[data-action],[data-tab],[data-dial]');
-      if (!el) return;
-      const { open, action, tab: tabId, dial, step } = el.dataset;
+      const target = e.target as HTMLElement;
+      const el = target.closest<HTMLElement>('[data-open],[data-action],[data-wheel],[data-loot]');
+      if (!el) {
+        // Clic à côté d'un document RP ouvert dans la scène : le referme sans avoir besoin d'un bouton ×
+        if (panel && target.closest('[data-slot="scene"]') && !target.closest('.s2-rp-book,.s2-rp-sheet,.s2-rp-chest')) {
+          panel = null;
+          renderPanel();
+          if (running) setStatus('Tu es à découvert. Retourne vite derrière le tonneau (Espace).');
+        }
+        return;
+      }
+      const { open, action, wheel, loot } = el.dataset;
+      if (loot) { takeChestLoot(loot); return; }
       if (open === 'hide') hide();
       else if (open) openPanel(open as Panel);
-      else if (tabId) { tab = tabId as TabId; renderPanel(); }
-      else if (dial !== undefined) {
-        const i = Number(dial);
-        dials[i] = ((dials[i] ?? 0) + Number(step) + 10) % 10;
-        renderPanel();
-        panelEl.querySelector<HTMLElement>(`[data-dial="${i}"][data-step="${step}"]`)?.focus();
-      } else if (action === 'close') { panel = null; renderPanel(); setStatus('Tu es à découvert. Retourne vite derrière le tonneau.'); }
-      else if (action === 'submit') submit();
+      else if (wheel !== undefined) {
+        stepWheel(Number(wheel), e.shiftKey ? -1 : 1);
+      } else if (action === 'submit') submit();
       else if (action === 'return') comeBack();
       else if (action === 'leave' && won) {
         outEl.innerHTML = '<p>Tu te faufiles hors de la cuisine, les preuves sous le bras…<br><small>Salle 3 (salle des armes) : à brancher ici</small></p>';
@@ -634,15 +787,41 @@ export function createKitchenS2Demo(): LabDemo {
       } else if (action === 'reset') { unmount(); mount(root); }
     };
 
+    const onWheel = (e: WheelEvent): void => {
+      const w = (e.target as HTMLElement).closest<HTMLElement>('[data-wheel]');
+      if (!w) return;
+      e.preventDefault();
+      stepWheel(Number(w.dataset.wheel), e.deltaY < 0 ? 1 : -1);
+    };
+
+    const onContextMenu = (e: MouseEvent): void => {
+      const w = (e.target as HTMLElement).closest<HTMLElement>('[data-wheel]');
+      if (!w) return;
+      e.preventDefault();
+      stepWheel(Number(w.dataset.wheel), -1);
+    };
+
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === 'Space' && running) { e.preventDefault(); hide(); }
       else if (e.key === 'Escape' && panel) { panel = null; renderPanel(); }
+      else if (panel === 'coffre' && !won && e.key === 'Enter') { e.preventDefault(); submit(); }
+      else if (panel === 'coffre' && !won && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        const focused = document.activeElement as HTMLElement | null;
+        if (focused?.dataset.wheel !== undefined) {
+          e.preventDefault();
+          stepWheel(Number(focused.dataset.wheel), e.key === 'ArrowUp' ? 1 : -1);
+        }
+      }
     };
 
     root.addEventListener('click', onClick);
+    root.addEventListener('wheel', onWheel, { passive: false });
+    root.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('keydown', onKey);
     cleanups.push(
       () => root.removeEventListener('click', onClick),
+      () => root.removeEventListener('wheel', onWheel),
+      () => root.removeEventListener('contextmenu', onContextMenu),
       () => window.removeEventListener('keydown', onKey),
       () => {
         for (const v of allVideos) {

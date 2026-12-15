@@ -30,6 +30,13 @@ export function ensureGameFonts(): void {
       font-display: swap;
       src: url('${asset('common/fonts/reenie-beanie.woff2')}') format('woff2');
     }
+    @font-face {
+      font-family: 'Bad Script';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('${asset('common/fonts/bad-script.woff2')}') format('woff2');
+    }
   `;
   document.head.appendChild(style);
 }

@@ -49,7 +49,12 @@ export const ITEM_VISUALS: Record<ItemId, ItemVisualMeta> = {
     color: '#c99738',
     src: asset('salle1/salle1_obj_cle.webp'),
   },
-  'plan-table': { label: 'Plan de table', shortLabel: 'Plan', color: '#b89b6a' },
+  'plan-table': {
+    label: 'Plan de table',
+    shortLabel: 'Plan',
+    color: '#b89b6a',
+    src: asset('salle2/salle2_obj_plan-table.webp'),
+  },
   'cle-cachots': {
     label: 'Clé des cachots',
     shortLabel: 'Clé cachots',
