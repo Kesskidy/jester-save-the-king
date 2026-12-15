@@ -116,8 +116,11 @@ export function createChainsS3Demo(): LabDemo {
     let chestLooted = false;
     let floorZCounter = 20;
 
-    // État des gags interactifs (heaume qui tombe + levier derrière + mannequin cumulatif)
+    // État des gags interactifs (heaume cumulatif qui finit par tomber + levier derrière + mannequin 1 clic)
     let heaumeFallen = false;
+    let heaumeAngle = 0;
+    let heaumeVel = 0;
+    let heaumeEnergy = 0;
     let leverDown = false;
     let leverResetTimer: number | null = null;
     cleanups.push(() => {
@@ -129,7 +132,6 @@ export function createChainsS3Demo(): LabDemo {
 
     let dummyAngle = 0;
     let dummyVel = 0;
-    let dummyEnergy = 0;
     let dummyNoteDropped = false;
 
     const LEVER_UP_SRC = asset('salle3/salle3_obj_levier-haut.webp');
@@ -603,7 +605,6 @@ export function createChainsS3Demo(): LabDemo {
           position: absolute;
           left: 0;
           top: 0;
-          pointer-events: auto;
           touch-action: none;
           cursor: grab;
           user-select: none;
@@ -863,8 +864,31 @@ export function createChainsS3Demo(): LabDemo {
         dummyVel = 0;
         mannequinImg.style.transform = '';
       }
-      if (dummyEnergy > 0) {
-        dummyEnergy = Math.max(0, dummyEnergy - dt * 0.42);
+
+      // Physique du heaume + support (tant qu'il n'est pas tombé) : tangue de plus en plus fort avant de basculer
+      if (!heaumeFallen && heaumeImg) {
+        if (Math.abs(heaumeAngle) > 0.03 || Math.abs(heaumeVel) > 0.05) {
+          const stiffness = 62;
+          const damping = 4.8;
+          const acc = -stiffness * heaumeAngle - damping * heaumeVel;
+          heaumeVel += acc * dt;
+          heaumeAngle += heaumeVel * dt;
+          if (heaumeAngle > 11) {
+            heaumeAngle = 11;
+            heaumeVel = -Math.abs(heaumeVel) * 0.4;
+          } else if (heaumeAngle < -11) {
+            heaumeAngle = -11;
+            heaumeVel = Math.abs(heaumeVel) * 0.4;
+          }
+          heaumeImg.style.transform = `rotate(${heaumeAngle.toFixed(2)}deg)`;
+        } else if (heaumeAngle !== 0) {
+          heaumeAngle = 0;
+          heaumeVel = 0;
+          heaumeImg.style.transform = '';
+        }
+        if (heaumeEnergy > 0) {
+          heaumeEnergy = Math.max(0, heaumeEnergy - dt * 0.35);
+        }
       }
 
       physicsRafId = window.requestAnimationFrame(stepShieldsPhysics);
@@ -969,6 +993,7 @@ export function createChainsS3Demo(): LabDemo {
               duration: motionDuration(340),
               onComplete: () => {
                 chestUnlocked = true;
+                chestHit?.classList.add('is-priority');
                 setStatus(
                   'Coffre déverrouillé ! Clique sur le coffre pour récupérer le Registre des rondes, la Clé des cachots et la Manivelle.',
                   'ok',
@@ -1026,11 +1051,14 @@ export function createChainsS3Demo(): LabDemo {
       chestUnlocked = false;
       chestLooted = false;
       heaumeFallen = false;
+      heaumeAngle = 0;
+      heaumeVel = 0;
+      heaumeEnergy = 0;
       leverDown = false;
       if (leverImg) leverImg.src = LEVER_UP_SRC;
       leverBtn?.classList.remove('is-done');
       if (chestHit) {
-        chestHit.classList.remove('is-done');
+        chestHit.classList.remove('is-done', 'is-priority');
         chestHit.style.pointerEvents = '';
       }
       if (chestImg) chestImg.hidden = false;
@@ -1050,7 +1078,6 @@ export function createChainsS3Demo(): LabDemo {
       }
       dummyAngle = 0;
       dummyVel = 0;
-      dummyEnergy = 0;
       dummyNoteDropped = false;
       if (heaumeImg) heaumeImg.style.transform = '';
       if (heaumeHit) {
@@ -1104,6 +1131,7 @@ export function createChainsS3Demo(): LabDemo {
       if (chestLooted) return;
       if (chestUnlocked) {
         chestLooted = true;
+        chestHit.classList.remove('is-priority');
         chestHit.classList.add('is-done');
         chestHit.style.pointerEvents = 'none';
         if (chestImg) chestImg.hidden = true;
@@ -1180,40 +1208,56 @@ export function createChainsS3Demo(): LabDemo {
       });
     });
 
-    // Gag 1 : Heaume + support qui bascule et tombe au clic (dégage la place du futur levier)
+    // Gag 1 : Heaume + support — vacille de plus en plus au fil des clics répétés jusqu'à basculer et dévoiler le levier
     heaumeHit?.addEventListener('click', () => {
       if (heaumeFallen || !heaumeImg) return;
-      heaumeFallen = true;
-      heaumeHit.classList.add('is-done');
-      heaumeHit.style.pointerEvents = 'none';
-      const tl = createTimeline();
-      tl.add(heaumeImg, {
-        rotate: [0, -8, 86],
-        duration: motionDuration(520),
-        ease: 'inQuad',
-      }).add(heaumeImg, {
-        rotate: [86, 79, 85],
-        duration: motionDuration(240),
-        ease: 'outQuad',
-      });
-      activeTimelines.push(tl);
-      setStatus('BADABOUM ! Le support et son heaume s’effondrent au sol, dévoilant un espace derrière eux…');
+      heaumeEnergy = Math.min(1.4, heaumeEnergy + 0.36);
+
+      if (heaumeEnergy >= 1.15) {
+        heaumeFallen = true;
+        const startAngle = heaumeAngle;
+        heaumeAngle = 0;
+        heaumeVel = 0;
+        heaumeEnergy = 0;
+        heaumeHit.classList.add('is-done');
+        heaumeHit.style.pointerEvents = 'none';
+        const tl = createTimeline();
+        tl.add(heaumeImg, {
+          rotate: [startAngle, 86],
+          duration: motionDuration(480),
+          ease: 'inQuad',
+        }).add(heaumeImg, {
+          rotate: [86, 79, 85],
+          duration: motionDuration(240),
+          ease: 'outQuad',
+        });
+        activeTimelines.push(tl);
+        setStatus('BADABOUM ! Le support et son heaume s’effondrent au sol, dévoilant un levier caché derrière eux…', 'ok');
+      } else {
+        const pushDir =
+          Math.abs(heaumeVel) > 6
+            ? Math.sign(heaumeVel)
+            : heaumeAngle >= 0
+              ? -1
+              : 1;
+        const impulse = (22 + heaumeEnergy * 48) * (0.9 + Math.random() * 0.2);
+        heaumeVel += pushDir * impulse;
+        setStatus('Le support du heaume vacille… il est lourd, insiste pour le faire basculer !');
+      }
     });
 
-    // Gag 2 : Mannequin qui se balance de plus en plus fort au fil des clics et lâche une note d'indice
+    // Gag 2 : Mannequin — lâche immédiatement la boule de papier dès le premier clic, puis continue de se balancer
     mannequinHit?.addEventListener('click', () => {
-      dummyEnergy = Math.min(1.4, dummyEnergy + 0.34);
-      // Alterne / amplifie dans le sens du balancement pour un ressenti naturel
       const pushDir =
         Math.abs(dummyVel) > 6
           ? Math.sign(dummyVel)
           : dummyAngle >= 0
             ? -1
             : 1;
-      const impulse = (24 + dummyEnergy * 46) * (0.85 + Math.random() * 0.3);
+      const impulse = (56 + Math.random() * 20);
       dummyVel += pushDir * impulse;
 
-      if (!dummyNoteDropped && dummyEnergy >= 1.15) {
+      if (!dummyNoteDropped) {
         dummyNoteDropped = true;
         mannequinHit.classList.add('is-done');
         if (dummyNoteBtn) {
@@ -1230,8 +1274,6 @@ export function createChainsS3Demo(): LabDemo {
           activeTimelines.push(dropAnim);
         }
         setStatus('Une boule de papier vient de tomber de la paille du mannequin ! Clique dessus pour la déplier.', 'ok');
-      } else if (!dummyNoteDropped) {
-        setStatus('Le mannequin vacille… quelque chose semble coincé dans sa paille (clique encore !).');
       } else {
         setStatus('Le mannequin d’entraînement encaisse sans broncher.');
       }
