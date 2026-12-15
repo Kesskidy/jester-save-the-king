@@ -1,4 +1,6 @@
-import type { ItemId, Point2D } from './types';
+import type { EvidenceId, ItemId, Point2D } from './types';
+
+export type PouchEntryId = ItemId | EvidenceId;
 
 export interface CraftRecipe {
   a: ItemId;
@@ -30,7 +32,7 @@ export function findCraftRecipe(a: ItemId, b: ItemId): CraftRecipe | null {
 }
 
 export interface PouchBody {
-  id: ItemId;
+  id: PouchEntryId;
   /** Position du centre de l'objet dans le repère de la scène d'inventaire (px) */
   x: number;
   y: number;
