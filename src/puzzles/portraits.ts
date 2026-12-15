@@ -10,9 +10,10 @@ export interface PortraitSequenceResult {
 
 /**
  * Avance d'une étape la combinaison des 5 portraits de la galerie (Salle 5).
- * - Bon portrait au bon rang → s'enclenche (`progress`, puis `solved` au 3e).
- * - Portrait déjà enclenché → ignoré (évite un faux échec sur double-clic).
- * - Leurre (duc / comtesse) ou mauvais ordre → tout retombe (`reset`).
+ * Chaque portrait (même un leurre) peut être enfoncé jusqu'à 3 choix :
+ * - Portrait déjà enfoncé → ignoré.
+ * - Moins de 3 portraits enfoncés → `progress` (le portrait s'enfonce).
+ * - Au 3e portrait enfoncé → `solved` si exactement Roi → Reine → Prince, sinon `reset`.
  */
 export function stepPortraitSequence(
   pressed: readonly PortraitId[],
@@ -24,13 +25,12 @@ export function stepPortraitSequence(
   if (pressed.includes(next)) {
     return { status: 'progress', pressed: [...pressed] };
   }
-  const expected = PORTRAIT_SOLUTION[pressed.length];
-  if (next !== expected) {
-    return { status: 'reset', pressed: [] };
-  }
   const updated = [...pressed, next];
-  return {
-    status: updated.length === PORTRAIT_SOLUTION.length ? 'solved' : 'progress',
-    pressed: updated,
-  };
+  if (updated.length < PORTRAIT_SOLUTION.length) {
+    return { status: 'progress', pressed: updated };
+  }
+  const isCorrect = PORTRAIT_SOLUTION.every((id, idx) => updated[idx] === id);
+  return isCorrect
+    ? { status: 'solved', pressed: updated }
+    : { status: 'reset', pressed: [] };
 }
