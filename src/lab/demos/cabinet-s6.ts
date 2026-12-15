@@ -4,9 +4,11 @@ import { makeDraggable, type DraggableHandle } from '../../engine/drag';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
 import type { LabDemo } from '../../engine/types';
 import { checkCoffer, dealCoins, FAKE_WEIGHT, weigh, WEIGHINGS_PER_TRY } from '../../puzzles/coins';
+import { checkDialCode, dialDigit, DIAL_NOTCHES, NOTCH_DEG, snapDial } from '../../puzzles/dial';
+import { normalizeAngleDelta } from '../../engine/interactions';
 import { bindPlaceholders } from './cell-s4';
 import type { LayerBox } from './room1-layout';
-import { COIN_NUMERALS, DECREE_HTML, LEDGER_BOOK_HTML, ORDER_HTML, RAT_HINTS, ROOM6_LAYOUT, START_EVIDENCE } from './room6-data';
+import { COFFER_CODE, COFFER_PLATE, COIN_NUMERALS, DECREE_HTML, LEDGER_BOOK_HTML, ORDER_HTML, RAT_HINTS, ROOM6_LAYOUT, START_EVIDENCE } from './room6-data';
 
 type Zone = 'desk' | 'left' | 'right' | 'slot0' | 'slot1' | 'slot2';
 const SLOTS = ['slot0', 'slot1', 'slot2'] as const;
@@ -53,6 +55,9 @@ export function createCabinetS6Demo(): LabDemo {
     let boxOpen = false;
     let rewardsTaken = false;
     let hintTier = 0;
+    let codeRevealed = false; // les 3 fausses pièces ont libéré la plaque du code
+    let dialDeg = 0;
+    let entered: number[] = [];
 
     const layer = (key: 'decret' | 'coffret' | 'registre', file: string, label: string): string =>
       `<button type="button" class="s1-layer s1-hot" data-hot="${key}" aria-label="${label}" style="${box(ROOM6_LAYOUT[key])}"><img src="${asset(`salle6/${file}.webp`)}" alt=""></button>`;
@@ -261,6 +266,7 @@ export function createCabinetS6Demo(): LabDemo {
             <h3 class="s6-plaque">Le coffret à contrepoids</h3>
             <img class="s6-coffer-art" data-slot="coffer-art" src="${asset('salle6/salle6_obj_coffret.webp')}" alt="Coffret du Chambellan">
             <div class="s6-slots">${SLOTS.map((s, i) => `<div class="s6-slot" data-dropzone="${s}" data-zone="${s}" data-coins="${s}" role="button" tabindex="0" aria-label="Fente ${i + 1} du coffret"></div>`).join('')}</div>
+            <div class="s6-dial-zone" data-slot="dial-zone"></div>
           </section>
           <section class="s6-bench-desk" data-dropzone="desk" data-zone="desk" role="button" tabindex="0" aria-label="Bureau" style="background-image:linear-gradient(#0000, #0004), url('${asset('salle6/salle6_ui_bureau.webp')}')">
             ${COIN_NUMERALS.map((_, i) => `<div class="s6-home" data-coins="home${i}"></div>`).join('')}
@@ -300,6 +306,95 @@ export function createCabinetS6Demo(): LabDemo {
       zq('rearm')!.addEventListener('click', rearm);
       placeTokens();
       refreshScale();
+      if (codeRevealed) showDial(false);
+    }
+
+    // ── Cadran du coffret : la plaque libérée par les fausses pièces donne le code, à composer chiffre par chiffre.
+    function showDial(animated: boolean): void {
+      const zone = zq('dial-zone');
+      const coffer = zq('coffer');
+      if (!zone || !coffer) return;
+      coffer.classList.add('is-dial');
+      const numerals = Array.from({ length: DIAL_NOTCHES }, (_, d) => `<span style="--a:${d * NOTCH_DEG}deg">${d}</span>`).join('');
+      zone.innerHTML = `
+        <p class="s6-code-plate" data-slot="code-plate">${COFFER_PLATE}</p>
+        <div class="s6-dial-box">
+          <span class="s6-dial-marker" aria-hidden="true"></span>
+          <div class="s6-dial" data-slot="dial" role="slider" tabindex="0" aria-label="Cadran du coffret (flèches pour tourner, Entrée pour valider)" aria-valuemin="0" aria-valuemax="9">${numerals}</div>
+          <button type="button" class="s6-dial-knob" data-slot="dial-ok" aria-label="Valider le chiffre"></button>
+        </div>
+        <span class="s6-dial-entered" data-slot="dial-entered" aria-hidden="true">${'<i></i>'.repeat(COFFER_CODE.length)}</span>`;
+      const dial = zq('dial')!;
+      setDial(dialDeg);
+      refreshEntered();
+      let lastAngle = 0;
+      const angleAt = (e: PointerEvent): number => {
+        const r = dial.getBoundingClientRect();
+        return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+      };
+      dial.addEventListener('pointerdown', (e) => {
+        dial.setPointerCapture(e.pointerId);
+        lastAngle = angleAt(e);
+      });
+      dial.addEventListener('pointermove', (e) => {
+        if (!dial.hasPointerCapture(e.pointerId)) return;
+        const a = angleAt(e);
+        setDial(dialDeg + (normalizeAngleDelta(a - lastAngle) * 180) / Math.PI);
+        lastAngle = a;
+      });
+      const release = (e: PointerEvent): void => {
+        if (dial.hasPointerCapture(e.pointerId)) dial.releasePointerCapture(e.pointerId);
+        settleDial();
+      };
+      dial.addEventListener('pointerup', release);
+      dial.addEventListener('pointercancel', release);
+      dial.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') setDial(snapDial(dialDeg) + NOTCH_DEG);
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') setDial(snapDial(dialDeg) - NOTCH_DEG);
+        else if (e.key === 'Enter' || e.key === ' ') void validateDigit();
+        else return;
+        e.preventDefault();
+      });
+      zq('dial-ok')!.addEventListener('click', () => void validateDigit());
+      if (animated) {
+        track(animate(zq('code-plate')!, { y: [-24, 0], opacity: [0, 1], duration: motionDuration(600), ease: 'outBack' }));
+        track(animate(zone.querySelector<HTMLElement>('.s6-dial-box')!, { scale: [0.6, 1], opacity: [0, 1], delay: motionDuration(350), duration: motionDuration(500), ease: 'outBack' }));
+      }
+    }
+    function setDial(deg: number): void {
+      dialDeg = deg;
+      const dial = zq('dial');
+      if (!dial) return;
+      utils.set(dial, { rotate: deg });
+      dial.setAttribute('aria-valuenow', String(dialDigit(deg)));
+    }
+    function settleDial(): void {
+      const target = snapDial(dialDeg);
+      const dial = zq('dial');
+      dialDeg = target;
+      if (dial) track(animate(dial, { rotate: target, duration: motionDuration(180), ease: 'outBack' }));
+      dial?.setAttribute('aria-valuenow', String(dialDigit(target)));
+    }
+    function refreshEntered(): void {
+      [...(zq('dial-entered')?.children ?? [])].forEach((d, k) => d.classList.toggle('is-on', k < entered.length));
+    }
+    async function validateDigit(): Promise<void> {
+      if (boxOpen || entered.length >= COFFER_CODE.length) return;
+      settleDial();
+      entered.push(dialDigit(dialDeg));
+      refreshEntered();
+      track(animate(zq('dial-ok')!, { scale: [0.85, 1], duration: motionDuration(220), ease: 'outBack' }));
+      if (entered.length < COFFER_CODE.length) return setStatus(`Clic ! Le cadran retient le ${entered.length === 1 ? 'premier' : 'deuxième'} chiffre.`);
+      if (checkDialCode(entered, COFFER_CODE)) {
+        setStatus('Le pêne glisse dans un long cliquetis…', 'ok');
+        await track(animate(zq('dial')!, { rotate: dialDeg - 360, duration: motionDuration(700), ease: 'inOutQuad' }));
+        unlock();
+        return;
+      }
+      entered = [];
+      await track(animate(zq('coffer')!, { x: [0, -10, 10, -7, 7, 0], duration: motionDuration(450), ease: 'inOutSine' }));
+      refreshEntered();
+      setStatus('Le pêne ne bouge pas : mauvaise combinaison. Le cadran se remet à zéro.', 'err');
     }
 
     function placeTokens(): void {
@@ -342,6 +437,8 @@ export function createCabinetS6Demo(): LabDemo {
       loc[i] = z;
       selectedCoin = null;
       placeTokens();
+      // la pièce tombe dans son empreinte et s'y loge avec un petit rebond métallique
+      if (z.startsWith('slot')) track(animate(tokens[i]!, { y: [-14, 0], scale: [1.2, 1], duration: motionDuration(450), ease: 'outBounce' }));
       if (touchedPan) levelBeam();
       refreshScale();
       if (inSlots().length === SLOTS.length) void tryCoffer();
@@ -396,7 +493,10 @@ export function createCabinetS6Demo(): LabDemo {
         await track(animate(zq('coffer-art') ?? coffer, { rotate: [0, -4, 4, 0], scale: [1, 1.15, 1], duration: motionDuration(700), ease: 'outBack' }));
         checking = false;
         for (const i of ids) loc[i] = 'gone'; // pièces consommées par le mécanisme
-        unlock();
+        codeRevealed = true;
+        placeTokens();
+        showDial(true);
+        setStatus('Le contrepoids bascule : une plaque gravée glisse hors du coffret. Il ne reste qu’à composer la combinaison sur le cadran.', 'ok');
         return;
       }
       await track(animate(coffer, { x: [0, -12, 12, -9, 9, -4, 4, 0], duration: motionDuration(520), ease: 'inOutSine' }));

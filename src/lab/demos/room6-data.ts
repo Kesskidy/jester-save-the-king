@@ -32,8 +32,12 @@ La carafe d'hypocras de Sa Majesté transitera par <b>l'office de service</b> av
 export const RAT_HINTS = [
   'Le Chambellan rogne l’or du trésor avant l’audit de demain : trois de ces pièces sont fourrées au plomb, donc plus légères.',
   'Pèse les pièces deux par deux : dans une paire qui penche, la plus légère est fausse. Mais attention, le mécanisme se bloque après cinq pesées.',
-  'Une paire à l’équilibre cache deux vraies… ou deux fausses. Compare une pièce de chaque paire suspecte, puis glisse les trois légères dans les fentes du coffret.',
+  'Une paire à l’équilibre cache deux vraies… ou deux fausses. Compare une pièce de chaque paire suspecte, puis glisse les trois légères dans les fentes du coffret : la plaque qui en sort donne le code du cadran, en chiffres romains.',
 ] as const;
+
+/** Code du cadran du coffret, gravé en chiffres romains sur la plaque libérée par les 3 fausses pièces. */
+export const COFFER_CODE = [7, 4, 9] as const;
+export const COFFER_PLATE = 'VII · IV · IX';
 
 /** Preuves et notes présentes en arrivant en salle 6 (matrice ?salle=6). */
 export const START_EVIDENCE = [

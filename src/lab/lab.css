@@ -483,7 +483,33 @@ body,
 .s6-scale-btns .lab-btn[disabled] { opacity: 0.4; cursor: not-allowed; }
 .s6-coffer-art { width: min(170px, 70%); }
 .s6-slots { display: flex; gap: 10px; }
-.s6-slot { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 8px; background: #0d0806; box-shadow: inset 0 3px 8px #000, 0 0 0 2px #c9962c; cursor: pointer; }
+/* fentes = empreintes rondes creusées dans une plaque de laiton, à la taille d'une pièce : la pièce vient s'y loger */
+.s6-slot { position: relative; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  background: radial-gradient(circle at 50% 60%, #2a1a08 0 52%, #120a03 70%); box-shadow: inset 0 4px 7px #000d, inset 0 -1px 2px #f4d58d55, 0 0 0 3px #8a6a1c, 0 0 0 4px #3a2808; }
+.s6-slot::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; border: 1px dashed #c9962c66; pointer-events: none; }
+.s6-slot:has(.s6-gold)::before { display: none; }
+/* Cadran du coffret : plaque gravée (code en chiffres romains) puis disque gradué 0-9 à tourner */
+.s6-coffer.is-dial .s6-slots { display: none; }
+.s6-coffer.is-dial .s6-coffer-art { width: min(110px, 45%); }
+.s6-dial-zone { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.s6-dial-zone:empty { display: none; }
+.s6-code-plate { margin: 0; padding: 4px 14px; border-radius: 3px; border: 2px solid #5c4306; background: linear-gradient(#f0c95a, #b8902e 60%, #8a6a1c);
+  color: #3a2406; font: 700 18px Georgia, serif; letter-spacing: 1px; text-shadow: 0 1px 0 #fff6; box-shadow: 0 2px 4px #0009; }
+.s6-dial-box { position: relative; width: 118px; height: 118px; }
+.s6-dial { position: absolute; inset: 0; border-radius: 50%; cursor: grab; touch-action: none;
+  background: radial-gradient(circle, #6b4a12 0 28%, #d9ad48 30%, #b8902e 62%, #7a5a12 66%, #d9ad48 69%, #8a6a1c 100%);
+  box-shadow: 0 3px 8px #000c, inset 0 0 0 2px #3a2808; }
+.s6-dial:active { cursor: grabbing; }
+.s6-dial:focus-visible { outline: 3px solid #f4b942; outline-offset: 3px; }
+.s6-dial span { position: absolute; left: 50%; top: 50%; width: 16px; margin: -8px 0 0 -8px; text-align: center; color: #2a1a06;
+  font: 700 13px / 16px Georgia, serif; transform: rotate(var(--a)) translateY(-46px); pointer-events: none; }
+.s6-dial-marker { position: absolute; z-index: 1; left: 50%; top: -9px; margin-left: -7px; border: 7px solid transparent; border-top: 10px solid #f6e7c4; filter: drop-shadow(0 1px 1px #000); pointer-events: none; }
+.s6-dial-knob { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 2px solid #3a2808; background: radial-gradient(circle at 40% 35%, #fff1a8, #c9962c 55%, #7a5a12); box-shadow: 0 2px 4px #000a; }
+.s6-dial-knob:focus-visible { outline: 3px solid #8ce99a; }
+.s6-dial-entered { display: flex; gap: 6px; }
+.s6-dial-entered i { width: 10px; height: 10px; border-radius: 50%; background: #1a1008; box-shadow: inset 0 1px 2px #000; }
+.s6-dial-entered i.is-on { background: radial-gradient(circle, #fffbe0, #f4b942 60%, #e0701a); box-shadow: 0 0 6px #f4b942cc; }
 .s6-bench-desk { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; padding: 8px; border-radius: 6px; background: repeating-linear-gradient(8deg, #6b4423 0 14px, #5f3b1e 14px 28px); cursor: pointer; }
 .s6-home { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 2px 6px #0007; }
 .s6-gold { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border: 2px solid #7a5a12; border-radius: 50%; cursor: grab; touch-action: none;
@@ -497,6 +523,8 @@ body,
 .s6-reward-art { width: 140px; height: 140px; object-fit: contain; }
 .s6-chest-open { position: relative; width: min(260px, 38dvh); aspect-ratio: 600 / 670; }
 .s6-chest-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* les images du coffre ouvert sont dessinées face à droite, le coffret fermé face à gauche : on les retourne */
+.s6-chest-layer, [data-hot="coffret"].is-open img { transform: scaleX(-1); }
 .s6-loot { position: absolute; filter: drop-shadow(0 3px 4px #0008); }
 .s6-loot.is-seal { left: 20%; top: 38%; width: 20%; rotate: -8deg; }
 .s6-loot.is-vial { left: 42%; top: 33%; width: 16%; }
@@ -528,7 +556,6 @@ body,
 .s6-bench-panel .s6-tally { background: linear-gradient(#4a2e16, #2a190c); border: 1px solid #8a6a1c; gap: 6px; padding: 3px 8px; }
 .s6-bench-panel .s6-tally i { width: 8px; height: 12px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: #1a1008; box-shadow: none; }
 .s6-bench-panel .s6-tally i.is-on { background: radial-gradient(ellipse at 50% 72%, #fffbe0, #f4b942 50%, #e0701a); box-shadow: 0 0 8px 1px #f4b942cc; }
-.s6-bench-panel .s6-slot { width: 48px; height: 48px; border: 2px solid #5c4306; border-radius: 6px; box-shadow: 0 2px 4px #0009, inset 0 1px 0 #fff6;
-  background: linear-gradient(90deg, #0000 43%, #0d0806 43% 57%, #0000 57%) center / 100% 70% no-repeat, linear-gradient(#f0c95a, #b8902e 60%, #8a6a1c); }
+.s6-bench-panel .s6-slots { padding: 8px 12px; border-radius: 10px; border: 2px solid #5c4306; background: linear-gradient(#f0c95a, #b8902e 60%, #8a6a1c); box-shadow: 0 2px 4px #0009, inset 0 1px 0 #fff6; }
 .s6-bench-panel .s6-bench-desk { background-size: cover; background-position: center; border: 2px solid #3a2410; box-shadow: inset 0 3px 10px #0008; }
 .s6-bench-panel .s6-home { background: radial-gradient(circle, #2a170b88 55%, #0000 72%); box-shadow: inset 0 3px 6px #000a, 0 1px 0 #ffffff22; }
