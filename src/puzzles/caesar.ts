@@ -28,6 +28,12 @@ export function caesarDecode(text: string, shift: number): string {
   return caesarEncode(text, -shift);
 }
 
-export const ROOM4_CIPHERTEXT = 'FRXSH SOHLQH, EDJXH DUJHQW, HSHH QXH';
-export const ROOM4_PLAINTEXT = 'COUPE PLEINE, BAGUE ARGENT, EPEE NUE';
+export const ROOM4_PLAINTEXT_LINES = [
+  "L'ivresse déborde et rit de la soif vaine,",
+  "Un pâle anneau de lune éclipse l'or hautain,",
+  "L'acier sans fourreau ouvre la pierre ancienne.",
+] as const;
+
+export const ROOM4_PLAINTEXT = ROOM4_PLAINTEXT_LINES.join('\n');
 export const ROOM4_SHIFT = 3;
+export const ROOM4_CIPHERTEXT = caesarEncode(ROOM4_PLAINTEXT, ROOM4_SHIFT);

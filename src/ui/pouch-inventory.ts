@@ -10,6 +10,7 @@ import {
 } from '../engine/pouch';
 import type { GameStore } from '../engine/state';
 import type { EvidenceId, ItemId } from '../engine/types';
+import { ROOM4_CIPHERTEXT } from '../puzzles/caesar';
 
 export interface ItemVisualMeta {
   label: string;
@@ -287,9 +288,9 @@ function renderInspectionContent(id: PouchEntryId): string | null {
         <div class="pouch-inspect-sheet is-crumpled" data-inspect-card>
           <img class="pouch-inspect-bg" src="${CRUMPLED_NOTE_SRC}" alt="" draggable="false" />
           <div class="pouch-inspect-ink is-reenie">
-            <p class="pouch-cipher-line">FRXSH SOHLQH,</p>
-            <p class="pouch-cipher-line">EDJXH DUJHQW,</p>
-            <p class="pouch-cipher-line">HSHH QXH</p>
+            ${ROOM4_CIPHERTEXT.split('\n')
+              .map((line) => `<p class="pouch-cipher-line">${line}</p>`)
+              .join('')}
             <p class="pouch-cipher-hint">— glissé par l’Apothicaire sous les barreaux</p>
           </div>
         </div>`;

@@ -164,9 +164,11 @@ Un paramètre d'URL (par exemple `?salle=5`) permet de lancer n'importe quelle s
   - Le joueur utilise une **roue interactive** (deux alphabets concentriques qu'on fait tourner à la souris ou au doigt) avec aperçu en direct.
   - Pour trouver le décalage, il croise le **croissant de lune gravé sous le flacon** (poinçon avec `III`) avec le **schéma d'alchimie** de la cellule, qui associe chaque phase de lune à un chiffre romain : le croissant correspond à `III`, donc un **recul de 3 lettres**.
   - Une fausse piste est gravée sur le mur opposé : `VII – II – IX`, qui ne donne que du charabia.
-  - **Message décodé** : **`COUPE PLEINE, BAGUE ARGENT, EPEE NUE`** (enregistré dans le carnet).
-  - La roue permet aussi de trouver par tâtonnement, ce qui est acceptable pour une énigme plaisir.
-- **Variante poétique (à trancher).** Le message peut être remplacé par un petit texte rimé à la place de la consigne sèche, encodé avec un décalage de 3 lettres, pour donner un peu plus d'interprétation aux portraits.
+  - **Message décodé (variante poétique retenue)** :
+    > *L'ivresse déborde et rit de la soif vaine,*
+    > *Un pâle anneau de lune éclipse l'or hautain,*
+    > *L'acier sans fourreau ouvre la pierre ancienne.*
+    *(Enregistré dans le carnet ; désigne Roi → Reine → Prince.)*
 - **Indices du rat.**
   1. *(Gratuit)* « Regarde sous le flacon de l'étape 1. »
   2. *(−20 s)* « Compare les lunes du mur. »
@@ -289,6 +291,6 @@ Un paramètre d'URL (par exemple `?salle=5`) permet de lancer n'importe quelle s
 
 - [ ] **Nom du rat compagnon** :
 - [ ] **Durée exacte du chrono** *(25 minutes proposées par défaut)* :
-- [ ] **Message du billet de la salle 4** : version courte (`COUPE PLEINE, BAGUE ARGENT, EPEE NUE`) ou variante poétique rimée :
+- [x] **Message du billet de la salle 4** : variante poétique retenue (*« L'ivresse déborde et rit de la soif vaine / Un pâle anneau de lune éclipse l'or hautain / L'acier sans fourreau ouvre la pierre ancienne. »*) — chiffrement à renforcer (hors simple décalage).
 - [ ] **Ordre de développement des salles lourdes** *(cuisine et final)* selon l'avancement :
 - [ ] **Note de scénario salle 3** *(Sanglier « cobaye » évoqué en salle 5 ou 6)* : activée ou non :

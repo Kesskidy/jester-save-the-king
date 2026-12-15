@@ -15,12 +15,11 @@ export interface DialogueNode {
 
 export const SPEAKER_NAMES: Record<Speaker, string> = { apothicaire: 'L’Apothicaire', bouffon: 'Le Bouffon' };
 
-// L'énigme en rimes : coupe pleine (Roi), bague d'argent (Reine), épée nue (Prince), dans cet ordre.
+// L'énigme poétique en rimes : Roi (coupe qui déborde) → Reine (bague d'argent/lune) → Prince (épée nue).
 export const RIDDLE = [
-  'Bois d’abord où la coupe déborde,',
-  'Puis cherche l’argent qu’au doigt l’on accorde ;',
-  'Finis où la lame a quitté son fourreau :',
-  'Le mur s’ouvrira sur le vieux boyau.',
+  'L’ivresse déborde et rit de la soif vaine,',
+  'Un pâle anneau de lune éclipse l’or hautain,',
+  'L’acier sans fourreau ouvre la pierre ancienne.',
 ].join('\n');
 
 /** Ce qu'il marmonne tant qu'il est prostré (avant le numéro de marionnette). */
