@@ -73,9 +73,16 @@ export function createCabinetS6Demo(): LabDemo {
           <img class="s1-bg" src="${asset('salle6/salle6_fond.webp')}" alt="Le cabinet privé du Chambellan">
           <div class="s6-passage" data-slot="passage" style="${box(ROOM6_LAYOUT.passage)}">
             <div class="s6-chamberlain" data-slot="chamberlain">
-              <img class="s6-ch-leg s6-ch-leg-l" data-slot="ch-leg-l" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
-              <img class="s6-ch-leg s6-ch-leg-r" data-slot="ch-leg-r" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
-              <img class="s6-ch-body" data-slot="ch-body" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
+              <div class="s6-ch-view s6-ch-back" data-slot="ch-back">
+                <img class="s6-ch-leg-l" data-slot="ch-leg-l" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
+                <img class="s6-ch-leg-r" data-slot="ch-leg-r" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
+                <img class="s6-ch-body" data-slot="ch-body" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
+              </div>
+              <div class="s6-ch-view s6-ch-side" data-slot="ch-side">
+                <img class="s6-ch-side-back" data-slot="ch-side-back" src="${asset('salle6/salle6_perso_chambellan-profil.svg')}" alt="">
+                <img class="s6-ch-side-front" data-slot="ch-side-front" src="${asset('salle6/salle6_perso_chambellan-profil.svg')}" alt="">
+                <img class="s6-ch-side-body" data-slot="ch-side-body" src="${asset('salle6/salle6_perso_chambellan-profil.svg')}" alt="">
+              </div>
             </div>
           </div>
           <button type="button" class="s1-layer s6-exit-hit" data-slot="exit-hit" hidden aria-label="Suivre le Chambellan" style="${box(ROOM6_LAYOUT.passage)}"></button>
@@ -107,6 +114,11 @@ export function createCabinetS6Demo(): LabDemo {
     const legL = q('[data-slot="ch-leg-l"]');
     const legR = q('[data-slot="ch-leg-r"]');
     const body = q('[data-slot="ch-body"]');
+    const backView = q('[data-slot="ch-back"]');
+    const sideView = q('[data-slot="ch-side"]');
+    const sideBackLeg = q('[data-slot="ch-side-back"]');
+    const sideFrontLeg = q('[data-slot="ch-side-front"]');
+    const sideBody = q('[data-slot="ch-side-body"]');
     const exitHit = q('[data-slot="exit-hit"]');
     const exitEl = q('[data-slot="exit"]');
     const hot = (key: string): HTMLElement => q(`[data-hot="${key}"]`);
@@ -481,25 +493,43 @@ export function createCabinetS6Demo(): LabDemo {
     async function playChamberlain(): Promise<void> {
       setStatus('Des pas dans le couloir… Par le passage, tu aperçois le Chambellan s’éloigner, le bas de sa cape bleu roi déchiré.', 'ok');
       utils.set(chamberlain, { opacity: 0, x: 0, y: 0, scale: 1, rotate: 0 });
+      utils.set(backView, { opacity: 1 });
+      utils.set(sideView, { opacity: 0 });
       if (prefersReducedMotion()) {
         utils.set(chamberlain, { opacity: 1 });
       } else {
         const w = passage.clientWidth;
         const h = passage.clientHeight;
-        // Cycle de pas : les jambes se lèvent en alternance (sous la cape), le corps monte à chaque appui.
-        const step = 330;
+        const step = 330; // durée d'un pas, la même de dos et de profil
         const ch = chamberlain.clientHeight;
-        const walk = [
-          animate(legL, { y: [0, -ch * 0.035], duration: step, loop: true, alternate: true, ease: 'inOutSine' }),
-          animate(legR, { y: [-ch * 0.035, 0], duration: step, loop: true, alternate: true, ease: 'inOutSine' }),
-          animate(body, { y: [0, -ch * 0.012], duration: step / 2, loop: true, alternate: true, ease: 'inOutSine' }),
+        const loopOpts = { duration: step, loop: true, alternate: true, ease: 'inOutSine' } as const;
+        const bob = (el: HTMLElement) => animate(el, { ...loopOpts, y: [0, -ch * 0.012], duration: step / 2 });
+
+        // 1. De dos : les bottes se lèvent en alternance sous la cape (talon levé = botte un peu écrasée).
+        const backWalk = [
+          animate(legL, { ...loopOpts, y: [0, -ch * 0.035], scaleY: [1, 0.9] }),
+          animate(legR, { ...loopOpts, y: [-ch * 0.035, 0], scaleY: [0.9, 1] }),
+          bob(body),
         ].map(track);
-        await track(animate(chamberlain, { opacity: [0, 1], duration: 350 }));
-        // Il remonte le couloir jusqu'à l'arche sombre du fond, puis tourne à droite : le bord droit du passage
-        // (overflow: hidden) est aligné sur le montant de l'arche, il disparaît donc derrière la pierre.
-        await track(animate(chamberlain, { x: w * 0.21, y: -h * 0.14, scale: 0.5, duration: 2600, ease: 'inOutSine' }));
-        await track(animate(chamberlain, { x: w * 0.6, duration: 1100, ease: 'inSine' }));
-        for (const a of walk) a.pause();
+        track(animate(chamberlain, { opacity: [0, 1], duration: 400, ease: 'outQuad' }));
+        // il remonte le couloir ; 'outSine' : il ralentit à l'écran en s'éloignant (perspective)
+        await track(animate(chamberlain, { x: w * 0.21, y: -h * 0.14, scale: 0.5, duration: 3000, ease: 'outSine' }));
+
+        // 2. Il se tourne vers la droite : fondu rapide de la vue de dos vers la vue de profil.
+        for (const a of backWalk) a.pause();
+        // de profil, les jambes ne se croisent jamais (le découpage se verrait) : elles passent de serrées à écartées à chaque pas
+        const sideWalk = [
+          animate(sideBackLeg, { ...loopOpts, rotate: [0, 11] }),
+          animate(sideFrontLeg, { ...loopOpts, rotate: [0, -11] }),
+          bob(sideBody),
+        ].map(track);
+        track(animate(backView, { opacity: 0, duration: 160 }));
+        await track(animate(sideView, { opacity: 1, duration: 160 }));
+
+        // 3. De profil, il sort à droite à vitesse constante : le bord droit du passage (overflow + clip-path)
+        // est calé sur le montant de l'arche, il disparaît donc derrière la pierre.
+        await track(animate(chamberlain, { x: w * 0.62, duration: 1400, ease: 'linear' }));
+        for (const a of sideWalk) a.pause();
         utils.set(chamberlain, { opacity: 0 });
       }
       exitHit.hidden = false;

@@ -441,7 +441,16 @@ body,
 .s6-passage { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; border-radius: 50% 50% 0 0 / 22% 22% 0 0; clip-path: inset(0 1.5% 0 0); }
 .s6-chamberlain { position: absolute; bottom: 2%; left: 25%; height: 70%; aspect-ratio: 940 / 1960; opacity: 0; transform-origin: 50% 100%; }
 /* même SVG 3 fois, découpé : jambes sous l'ourlet (y > 1772/1960), corps = le reste ; jambes dessinées sous le corps */
+.s6-ch-view { position: absolute; top: 0; left: 0; height: 100%; }
+.s6-ch-back { width: 100%; }
+/* profil (780×1980, même échelle que le dos sur le model sheet : 990/980) ; les jambes (x ≈ 61,5 %) tombent au centre du dos */
+.s6-ch-side { height: 101.02%; aspect-ratio: 780 / 1980; left: 50%; translate: -61.5% 0; opacity: 0; }
 .s6-chamberlain img { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 100%; }
+/* profil : jambes sous l'ourlet de la tunique (y > 1290/1980), coupées en arrière / avant à x = 466 ; pivot à la hanche */
+.s6-ch-side-back { clip-path: inset(65.15% 40.26% 0 46.15%); }
+.s6-ch-side-front { clip-path: inset(65.15% 10.26% 0 59.74%); }
+.s6-ch-side .s6-ch-side-back, .s6-ch-side .s6-ch-side-front { transform-origin: 59.74% 64.6%; }
+.s6-ch-side-body { clip-path: polygon(0 0, 100% 0, 100% 100%, 89.74% 100%, 89.74% 65.15%, 46.15% 65.15%, 46.15% 100%, 0 100%); }
 .s6-ch-leg-l { clip-path: inset(90.41% 49.15% 0 23.4%); }
 .s6-ch-leg-r { clip-path: inset(90.41% 25.53% 0 50.85%); }
 .s6-ch-body { clip-path: polygon(0 0, 100% 0, 100% 100%, 74.47% 100%, 74.47% 90.41%, 23.4% 90.41%, 23.4% 100%, 0 100%); }
