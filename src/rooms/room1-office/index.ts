@@ -89,7 +89,7 @@ function createRoom1(): RoomModule {
         ${layer('salle1_obj_coffret', 'Coffret à cadenas')}
         ${layer('salle1_obj_torchon', 'Torchon')}
         ${layer('salle1_obj_flacon', 'Petit flacon vide, renversé')}
-        <button type="button" class="s1-rod-hit" data-slot="rod-hit" ${rodTaken ? 'hidden' : ''} aria-label="Tige de fer près de l’âtre" style="${boxStyle(ROOM1_ROD_BOX)}"></button>
+        <button type="button" class="s1-layer s1-hot s1-rod-hit" data-slot="rod-hit" ${rodTaken ? 'hidden' : ''} aria-label="Tige de fer près de l’âtre" style="${boxStyle(ROOM1_ROD_BOX)}"><img src="${asset('salle1/salle1_obj_tige.webp')}" alt="" draggable="false"></button>
         ${[...ROOM1_JARS]
           .sort((a, b) => bottom(a) - bottom(b))
           .map((j) => layer(jarName(j), `Bocal ${j.color}`))
