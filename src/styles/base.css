@@ -284,6 +284,81 @@ body,
   display: none;
 }
 
+/* ---------- Écran Prologue RP (contexte Maître du jeu après l'intro) ---------- */
+.prologue-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #090b0f;
+  overflow: hidden;
+}
+
+.prologue-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.28) blur(2px);
+  pointer-events: none;
+}
+
+.prologue-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 48%, rgba(244, 185, 66, 0.1) 0%, rgba(6, 7, 10, 0.88) 72%);
+  pointer-events: none;
+}
+
+.prologue-card {
+  position: relative;
+  z-index: 2;
+  max-width: min(86%, 640px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.prologue-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: clamp(13.5px, 1.45cqw, 16px);
+  line-height: 1.55;
+  color: var(--ui-text);
+  text-align: left;
+}
+
+.prologue-body p {
+  margin: 0;
+}
+
+.prologue-goal {
+  padding: 10px 16px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(244, 232, 204, 0.95), rgba(226, 208, 168, 0.96));
+  border: 1px solid rgba(110, 74, 34, 0.45);
+  box-shadow:
+    inset 0 0 12px rgba(120, 80, 32, 0.16),
+    0 4px 14px rgba(0, 0, 0, 0.42);
+  color: #2c180a;
+  font-family: var(--font-rp-hand);
+  font-size: clamp(16px, 1.75cqw, 20px);
+  line-height: 1.42;
+  text-align: center;
+  transform: rotate(-0.6deg);
+}
+
+.prologue-cta {
+  margin-top: 6px;
+  padding: 10px 24px;
+  font-size: clamp(14px, 1.4cqw, 16.5px);
+}
+
 /* ---------- Classes communes aux 7 salles (100 % du stage 16:9) ---------- */
 .s1-scene {
   position: relative;

@@ -13,6 +13,7 @@ import { createSceneManager } from './engine/scenes';
 import { gameStore } from './engine/state';
 import { DEFAULT_CANDLE_DURATION_SEC } from './puzzles/candle-timer';
 import { mountGameHud } from './ui/game-hud';
+import { mountPrologueScreen } from './ui/prologue-screen';
 import { mountVideoScreen } from './ui/video-screen';
 import { mountWelcomeScreen, type ScreenHandle } from './ui/welcome-screen';
 
@@ -145,6 +146,19 @@ async function boot(): Promise<void> {
       fallbackText:
         'Un rat gît au sol de l’office près d’un flacon de belladone vide. Trouve la clé et remonte la piste du poison avant le premier toast.',
       onComplete: () => {
+        showPrologue();
+      },
+    });
+  }
+
+  function showPrologue(): void {
+    scenes.unmountActive();
+    clearNonRoomScreen();
+    hud.pauseTimer();
+    hud.setMode('welcome');
+    audio.playMusic('room1');
+    activeScreen = mountPrologueScreen(viewHost!, {
+      onStart: () => {
         clearNonRoomScreen();
         gameStore.setFlag('game.started', true);
         hud.setRemainingSeconds(DEFAULT_CANDLE_DURATION_SEC);
