@@ -1,4 +1,4 @@
-import { animate, stagger, utils } from 'animejs';
+import { animate, createTimer, stagger, utils } from 'animejs';
 import { asset } from '../../engine/assets';
 import { makeDraggable, type DraggableHandle } from '../../engine/drag';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
@@ -55,7 +55,6 @@ export function createCabinetS6Demo(): LabDemo {
     let tokens: HTMLElement[] = [];
     let dragMoved = false;
     let checking = false;
-    let curtainOpen = false;
     let boxOpen = false;
     let rewardsTaken = false;
     let hintTier = 0;
@@ -71,7 +70,6 @@ export function createCabinetS6Demo(): LabDemo {
         <span><strong>Salle 6 — Cabinet du Chambellan</strong></span>
         <div class="lab-hud-actions">
           <button type="button" class="lab-btn" data-action="hint">Indice du rat</button>
-          <button type="button" class="lab-btn" data-action="curtain">Écarter la tenture</button>
           <button type="button" class="lab-btn" data-action="fakes">Révéler les fausses</button>
           <button type="button" class="lab-btn" data-action="open">Ouvrir le coffret</button>
           <button type="button" class="lab-btn" data-action="reset">Reset</button>
@@ -88,9 +86,12 @@ export function createCabinetS6Demo(): LabDemo {
                 <img class="s6-ch-body" data-slot="ch-body" src="${asset('salle6/salle6_perso_chambellan-dos.svg')}" alt="">
               </div>
               <div class="s6-ch-view s6-ch-side" data-slot="ch-side">
-                <img class="s6-ch-side-back" data-slot="ch-side-back" src="${asset('salle6/salle6_perso_chambellan-profil.svg')}" alt="">
-                <img class="s6-ch-side-front" data-slot="ch-side-front" src="${asset('salle6/salle6_perso_chambellan-profil.svg')}" alt="">
-                <img class="s6-ch-side-body" data-slot="ch-side-body" src="${asset('salle6/salle6_perso_chambellan-profil.svg')}" alt="">
+                ${(['back', 'front'] as const).map((side) => `
+                <div class="s6-ch-leg is-${side}" data-slot="ch-side-${side}">
+                  <img class="s6-ch-shin" data-slot="ch-side-${side}-shin" src="${asset('salle6/salle6_perso_chambellan-profil-mollet.svg')}" alt="">
+                  <img src="${asset('salle6/salle6_perso_chambellan-profil-cuisse.svg')}" alt="">
+                </div>`).join('')}
+                <img class="s6-ch-side-body" data-slot="ch-side-body" src="${asset('salle6/salle6_perso_chambellan-profil-corps.svg')}" alt="">
               </div>
             </div>
           </div>
@@ -99,17 +100,13 @@ export function createCabinetS6Demo(): LabDemo {
           ${layer('registre', 'salle6_obj_registre-balance', 'Trébuchet et pièces d’or')}
           ${layer('coffret', 'salle6_obj_coffret', 'Coffret verrouillé')}
           <div class="s1-zoom" data-slot="zoom" hidden></div>
-          <div class="s6-curtain" data-slot="curtain" role="button" tabindex="0" aria-label="Tenture : glisse-la de côté (ou Entrée)">
-            ${art('salle6_obj_tenture', 's6-curtain-art')}
-            <span class="s6-curtain-tip">⟷ Glisse pour écarter la tenture</span>
-          </div>
           <div class="s1-exit" data-slot="exit" hidden>
-            <p>Tu emboîtes le pas du Chambellan vers la salle de banquet…<br><small>Salle 7 : le verdict (à venir).</small></p>
+            <p>Tu emboîtes le pas du Chambellan vers la salle de banquet…<br><small>Salle 7 : le verdict.</small></p>
           </div>
         </div>
         <div class="s1-inventory" data-slot="inventory" aria-label="Inventaire"></div>
       </div>
-      <div class="lab-status" data-slot="status">Derrière la tenture, on entend tinter des pièces…</div>
+      <div class="lab-status" data-slot="status">Le cabinet privé du Chambellan. Un décret sur le bureau, des pièces d’or, un trébuchet… et un coffret verrouillé.</div>
     `;
 
     const q = <T extends HTMLElement>(sel: string): T => root.querySelector<T>(sel)!;
@@ -140,11 +137,11 @@ export function createCabinetS6Demo(): LabDemo {
     const sideBackLeg = q('[data-slot="ch-side-back"]');
     const sideFrontLeg = q('[data-slot="ch-side-front"]');
     const sideBody = q('[data-slot="ch-side-body"]');
+    const sideBackShin = q('[data-slot="ch-side-back-shin"]');
+    const sideFrontShin = q('[data-slot="ch-side-front-shin"]');
     const exitHit = q('[data-slot="exit-hit"]');
     const exitEl = q('[data-slot="exit"]');
     const hot = (key: string): HTMLElement => q(`[data-hot="${key}"]`);
-    const gated = [...scene.querySelectorAll<HTMLElement>('.s1-hot')];
-    for (const el of gated) el.inert = true; // rien n'est accessible tant que la tenture est fermée
     bindPlaceholders(scene);
 
     function setStatus(msg: string, tone: 'neutral' | 'ok' | 'err' = 'neutral'): void {
@@ -205,52 +202,6 @@ export function createCabinetS6Demo(): LabDemo {
       if (e.key === 'Escape' && !zoom.hidden) closeZoom();
     });
 
-    // ── Tenture : on la glisse de côté (souris ou doigt), Entrée/Espace au clavier.
-    let dragFrom: number | null = null;
-    let dragDx = 0;
-    function openCurtain(dir: number): void {
-      if (curtainOpen) return;
-      curtainOpen = true;
-      for (const el of gated) el.inert = false;
-      track(animate(curtain, { x: dir * scene.clientWidth * 1.05, duration: motionDuration(650), ease: 'outQuad' })).then(() => {
-        curtain.hidden = true;
-      });
-      setStatus('Le cabinet privé du Chambellan. Un décret sur le bureau, des pièces d’or, un trébuchet… et un coffret verrouillé.');
-    }
-    listen(curtain, 'pointerdown', (e) => {
-      if (curtainOpen) return;
-      dragFrom = e.clientX;
-      dragDx = 0;
-      curtain.setPointerCapture(e.pointerId);
-    });
-    listen(curtain, 'pointermove', (e) => {
-      if (dragFrom === null) return;
-      dragDx = e.clientX - dragFrom;
-      utils.set(curtain, { x: dragDx });
-    });
-    const endCurtainDrag = (): void => {
-      if (dragFrom === null) return;
-      dragFrom = null;
-      if (Math.abs(dragDx) > scene.clientWidth * 0.3) openCurtain(Math.sign(dragDx));
-      else {
-        track(animate(curtain, { x: 0, duration: motionDuration(350), ease: 'outBack' }));
-        if (Math.abs(dragDx) < 6) setStatus('La tenture est lourde : glisse-la de côté.');
-      }
-    };
-    listen(curtain, 'pointerup', endCurtainDrag);
-    listen(curtain, 'pointercancel', endCurtainDrag);
-    listen(curtain, 'keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openCurtain(-1);
-      }
-    });
-    // Arrivée par le boyau de la salle 5 : la tenture y a déjà été écartée
-    if (sessionStorage.getItem('lab:s6-from-s5')) {
-      sessionStorage.removeItem('lab:s6-from-s5');
-      openCurtain(-1);
-      curtain.hidden = true;
-    }
 
     // ── Décret : l'audit de demain explique les fausses pièces ; lu, il rejoint le carnet.
     listen(hot('decret'), 'click', () => {
@@ -625,9 +576,10 @@ export function createCabinetS6Demo(): LabDemo {
       setStatus('Le coffret est vide.');
     });
 
-    // ── Sortie du Chambellan : vu de dos par le passage, il s'éloigne, cape bleu roi déchirée.
+    // ── Sortie du Chambellan : il surgit de derrière le montant gauche, traverse le passage de profil,
+    // se retourne et remonte le couloir de dos, cape bleu roi déchirée.
     async function playChamberlain(): Promise<void> {
-      setStatus('Des pas dans le couloir… Par le passage, tu aperçois le Chambellan s’éloigner, le bas de sa cape bleu roi déchiré.', 'ok');
+      setStatus('Des pas derrière le mur… Le Chambellan surgit dans le passage, le bas de sa cape bleu roi déchiré.', 'ok');
       utils.set(chamberlain, { opacity: 0, x: 0, y: 0, scale: 1, rotate: 0 });
       utils.set(backView, { opacity: 1 });
       utils.set(sideView, { opacity: 0 });
@@ -640,25 +592,45 @@ export function createCabinetS6Demo(): LabDemo {
         const ch = chamberlain.clientHeight;
         const loopOpts = { duration: step, loop: true, alternate: true, ease: 'inOutSine' } as const;
         const bob = (el: HTMLElement) => animate(el, { ...loopOpts, y: [0, -ch * 0.012], duration: step / 2 });
+        // Cycle de marche de profil (2 pas) : la cuisse balance à la hanche (négatif = vers l'avant, il regarde à droite),
+        // le genou plie pendant que la jambe revient vers l'avant puis se tend à l'appui. La jambe arrière est décalée d'un demi-cycle.
+        const cycle = { duration: step * 2, loop: true, ease: 'inOutSine' } as const;
+        const hip = (a: number) => [{ from: a, to: -a }, { to: a }];
+        const knee = (bend: readonly number[]) => bend.slice(1).map((to, i) => (i === 0 ? { from: bend[0], to } : { to }));
+        const walkSideways = () =>
+          [
+            animate(sideFrontLeg, { ...cycle, rotate: hip(18) }),
+            animate(sideFrontShin, { ...cycle, rotate: knee([0, 40, 4, 0, 0]) }),
+            animate(sideBackLeg, { ...cycle, rotate: hip(-18) }),
+            animate(sideBackShin, { ...cycle, rotate: knee([4, 0, 0, 40, 4]) }),
+            bob(sideBody),
+          ].map(track);
 
-        // 1. De dos : les bottes se lèvent en alternance sous la cape (talon levé = botte un peu écrasée).
+        // 0. De profil, il sort de derrière le montant gauche : le bord gauche du passage (overflow: hidden)
+        // est calé sur la pierre, il part donc caché et apparaît pas à pas. Même vitesse que sa sortie à droite.
+        utils.set(sideView, { opacity: 1 });
+        utils.set(backView, { opacity: 0 });
+        utils.set(chamberlain, { opacity: 1, x: -w * 1.15 });
+        const enterWalk = walkSideways();
+        await track(animate(chamberlain, { x: 0, duration: 1900, ease: 'linear' }));
+        for (const a of enterWalk) a.pause();
+
+        // 1. Il se tourne dos à nous, vers le fond du couloir ; de dos, les bottes se lèvent en alternance
+        // sous la cape (talon levé = botte un peu écrasée).
+        utils.set([sideBackLeg, sideFrontLeg, sideBackShin, sideFrontShin, sideBody], { rotate: 0, y: 0 });
         const backWalk = [
           animate(legL, { ...loopOpts, y: [0, -ch * 0.035], scaleY: [1, 0.9] }),
           animate(legR, { ...loopOpts, y: [-ch * 0.035, 0], scaleY: [0.9, 1] }),
           bob(body),
         ].map(track);
-        track(animate(chamberlain, { opacity: [0, 1], duration: 400, ease: 'outQuad' }));
+        track(animate(sideView, { opacity: 0, duration: 160 }));
+        track(animate(backView, { opacity: 1, duration: 160 }));
         // il remonte le couloir ; 'outSine' : il ralentit à l'écran en s'éloignant (perspective)
         await track(animate(chamberlain, { x: w * 0.21, y: -h * 0.14, scale: 0.5, duration: 3000, ease: 'outSine' }));
 
         // 2. Il se tourne vers la droite : fondu rapide de la vue de dos vers la vue de profil.
         for (const a of backWalk) a.pause();
-        // de profil, les jambes ne se croisent jamais (le découpage se verrait) : elles passent de serrées à écartées à chaque pas
-        const sideWalk = [
-          animate(sideBackLeg, { ...loopOpts, rotate: [0, 11] }),
-          animate(sideFrontLeg, { ...loopOpts, rotate: [0, -11] }),
-          bob(sideBody),
-        ].map(track);
+        const sideWalk = walkSideways();
         track(animate(backView, { opacity: 0, duration: 160 }));
         await track(animate(sideView, { opacity: 1, duration: 160 }));
 
@@ -674,7 +646,12 @@ export function createCabinetS6Demo(): LabDemo {
     }
     listen(exitHit, 'click', () => {
       exitEl.hidden = false;
-      track(animate(exitEl, { opacity: [0, 1], duration: motionDuration(600) }));
+      track(animate(exitEl, { opacity: [0, 1], duration: motionDuration(600) }))
+        // le temps de lire la phrase (non raccourci : c'est de la lecture), puis le shell ouvre le banquet
+        .then(() => track(createTimer({ duration: 1600 })))
+        .then(() => {
+          if (rootEl === root) root.dispatchEvent(new CustomEvent('lab:goto', { detail: 'banquet-s7', bubbles: true }));
+        });
     });
 
     // ── HUD : indice du rat (3 paliers) + raccourcis de test
@@ -683,13 +660,11 @@ export function createCabinetS6Demo(): LabDemo {
       setStatus(`Indice du rat ${hintTier + 1}/3 (${cost}) : ${RAT_HINTS[hintTier]}`);
       hintTier = Math.min(hintTier + 1, RAT_HINTS.length - 1);
     });
-    listen(q('[data-action="curtain"]'), 'click', () => openCurtain(-1));
     listen(q('[data-action="fakes"]'), 'click', () => {
       const fakes = weights.flatMap((w, i) => (w === FAKE_WEIGHT ? [COIN_NUMERALS[i]] : []));
       setStatus(`Raccourci : les fausses pièces sont ${fakes.join(', ')}.`);
     });
     listen(q('[data-action="open"]'), 'click', () => {
-      openCurtain(-1);
       if (!boxOpen) unlock();
     });
     listen(q('[data-action="reset"]'), 'click', () => {

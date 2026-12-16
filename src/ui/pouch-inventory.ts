@@ -139,19 +139,21 @@ export const ITEM_VISUALS: Record<PouchEntryId, ItemVisualMeta> = {
     shortLabel: 'Sceau or',
     color: '#b48224',
     isEvidence: true,
+    src: asset('salle6/salle6_obj_sceau-or.webp'),
   },
   'ordre-requisition': {
     label: 'Ordre de réquisition falsifié (preuve)',
     shortLabel: 'Réquisition',
     color: '#8f6b3e',
     isEvidence: true,
+    src: asset('salle6/salle6_obj_ordre-requisition.webp'),
   },
   'flacon-belladone-2': {
     label: 'Second flacon de belladone (preuve)',
     shortLabel: 'Flacon 2',
     color: '#3f5e52',
     isEvidence: true,
-    src: asset('salle1/salle1_obj_flacon.webp'),
+    src: asset('salle6/salle6_obj_flacon-2.webp'),
   },
 };
 

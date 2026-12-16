@@ -3054,6 +3054,28 @@ img.s1-layer {
   z-index: 0;
 }
 
+/* Fond effondré : plus de cavité ni d'ombre, la brèche transparente laisse voir le boyau */
+.s5-king-niche.is-collapsed {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.s5-king-niche.is-collapsed::before,
+.s5-king-niche.is-collapsed .s5-niche-cavity {
+  display: none;
+}
+
+.s5-stone-chunk,
+.s5-dust-cloud {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+}
+
+.s5-stone-chunk {
+  filter: drop-shadow(2px 4px 4px rgba(0, 0, 0, 0.6));
+}
+
 .s5-king-niche[hidden] {
   display: none;
 }
@@ -3401,6 +3423,30 @@ img.s1-layer {
   overflow: hidden;
 }
 
+/* Traversée de la niche : le mur de la galerie (percé) passe devant le boyau pendant que la caméra avance */
+.s5-stage.is-pushing .s5-gallery {
+  z-index: 2;
+  will-change: transform;
+}
+
+.s5-stage.is-pushing .s5-tunnel {
+  z-index: 1;
+}
+
+.s5-stage.is-pushing .s5-tunnel-nav {
+  visibility: hidden;
+}
+
+/* Obscurité du boyau vu depuis la galerie (opacité pilotée pendant la traversée de la niche) */
+.s5-tunnel-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: #050304;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Boyau en perspective : chaque arche est un calque plein cadre (débord de 4 % pour la parallaxe du regard), mis à l'échelle depuis le centre */
 .s5-arch {
   position: absolute;
@@ -3463,38 +3509,45 @@ img.s1-layer {
   inset: auto;
 }
 
-/* Tenture accrochée devant l'ouverture : tringle fixe + deux pans qui se ramassent contre les montants */
+/* Tenture accrochée devant l'ouverture : barre fixe + deux rideaux qui se ramassent contre les montants
+   (barre de la largeur du bloc, rideaux de 49 % chacun qui se chevauchent au milieu et descendent jusqu'au seuil) */
 .s5-curtain {
   position: absolute;
-  left: 24.5%;
-  top: 13.5%;
-  width: 51%;
-  aspect-ratio: 1280 / 927;
+  left: 24%;
+  top: 15.5%;
+  width: 52%;
+  height: 71%;
   touch-action: none;
   filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.7));
 }
 
 .s5-curtain img {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  height: auto;
   display: block;
   pointer-events: none;
 }
 
+/* la barre est derrière les rideaux : elle se voit à travers les anneaux, qui passent devant */
 .s5-curtain-rod {
-  clip-path: inset(0 0 91% 0);
+  left: 0;
+  width: 100%;
 }
 
+.s5-curtain-half {
+  width: 49%;
+}
+
+/* chaque rideau se ramasse vers son montant, accroché par ses anneaux */
 .s5-curtain-half.is-left {
-  clip-path: inset(0 50% 0 0);
-  transform-origin: 4% 4%;
+  left: 1.5%;
+  transform-origin: 0% 2%;
 }
 
 .s5-curtain-half.is-right {
-  clip-path: inset(0 0 0 50%);
-  transform-origin: 96% 4%;
+  right: 1.5%;
+  transform-origin: 100% 2%;
 }
 
 .s5-curtain.is-interactive {
@@ -3663,15 +3716,6 @@ img.s1-layer {
   display: none;
 }
 
-.s5-fade {
-  position: absolute;
-  inset: 0;
-  z-index: 90;
-  background: #070605;
-  opacity: 0;
-  pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
 
   .s5-portrait,
@@ -3681,15 +3725,7 @@ img.s1-layer {
   }
 }
 
-/* Salle 6 : cabinet du Chambellan (tenture, audit à la balance, coffret, sortie du Chambellan) */
-.s6-curtain { position: absolute; inset: 0; z-index: 15; cursor: grab; touch-action: none; display: grid; place-items: end center;
-  background: #140708; }
-.s6-curtain:active { cursor: grabbing; }
-.s6-curtain:focus-visible { outline: 3px solid #f4b942; outline-offset: -3px; }
-.s6-curtain[hidden] { display: none; }
-.s6-curtain-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.s6-curtain .s4-ph { place-items: start; background: none; border: 0; color: #f0e0b866; }
-.s6-curtain-tip { position: relative; margin-bottom: 6%; padding: 8px 16px; border-radius: 20px; background: #000a; color: #f0e0b8; font: 700 clamp(13px, 1.6cqw, 20px) Georgia, serif; pointer-events: none; }
+/* Salle 6 : cabinet du Chambellan (décret, trébuchet, coffret, sortie du Chambellan) ; la tenture est en fin de salle 5 */
 /* bord droit (inset 1,5 %) calé sur le trait noir du montant droit de l'arche (x ≈ 596/1920) : le Chambellan disparaît derrière */
 .s6-passage { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; border-radius: 50% 50% 0 0 / 22% 22% 0 0; clip-path: inset(0 1.5% 0 0); }
 .s6-chamberlain { position: absolute; bottom: 2%; left: 25%; height: 70%; aspect-ratio: 940 / 1960; opacity: 0; transform-origin: 50% 100%; }
@@ -3700,10 +3736,10 @@ img.s1-layer {
 .s6-ch-side { height: 101.02%; aspect-ratio: 780 / 1980; left: 50%; translate: -61.5% 0; opacity: 0; }
 .s6-chamberlain img { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 100%; }
 /* profil : jambes sous l'ourlet de la tunique (y > 1290/1980), coupées en arrière / avant à x = 466 ; pivot à la hanche */
-.s6-ch-side-back { clip-path: inset(65.15% 40.26% 0 46.15%); }
-.s6-ch-side-front { clip-path: inset(65.15% 10.26% 0 59.74%); }
-.s6-ch-side .s6-ch-side-back, .s6-ch-side .s6-ch-side-front { transform-origin: 59.74% 64.6%; }
-.s6-ch-side-body { clip-path: polygon(0 0, 100% 0, 100% 100%, 89.74% 100%, 89.74% 65.15%, 46.15% 65.15%, 46.15% 100%, 0 100%); }
+/* profil en pièces (même cadre 780×1980) : jambe = cuisse pivotant à la hanche (455, 1292) + mollet/botte pivotant au genou (455, 1570) */
+.s6-ch-leg { position: absolute; inset: 0; transform-origin: 58.33% 65.25%; }
+.s6-ch-leg.is-back { filter: brightness(0.75); }
+.s6-chamberlain .s6-ch-shin { transform-origin: 58.33% 79.29%; }
 .s6-ch-leg-l { clip-path: inset(90.41% 49.15% 0 23.4%); }
 .s6-ch-leg-r { clip-path: inset(90.41% 25.53% 0 50.85%); }
 .s6-ch-body { clip-path: polygon(0 0, 100% 0, 100% 100%, 74.47% 100%, 74.47% 90.41%, 23.4% 90.41%, 23.4% 100%, 0 100%); }
@@ -3812,3 +3848,412 @@ img.s1-layer {
 .s6-bench-panel .s6-slots { padding: 8px 12px; border-radius: 10px; border: 2px solid #5c4306; background: linear-gradient(#f0c95a, #b8902e 60%, #8a6a1c); box-shadow: 0 2px 4px #0009, inset 0 1px 0 #fff6; }
 .s6-bench-panel .s6-bench-desk { background-size: cover; background-position: center; border: 2px solid #3a2410; box-shadow: inset 0 3px 10px #0008; }
 .s6-bench-panel .s6-home { background: radial-gradient(circle, #2a170b88 55%, #0000 72%); box-shadow: inset 0 3px 6px #000a, 0 1px 0 #ffffff22; }
+
+/* Salle 7 : banquet. Persos derrière la tablée, jauge de pirouette, cœurs, bougie, bulle de dialogue, fins */
+.s7-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.s7-suspect,
+.s7-king,
+.s7-carafe,
+.s7-cup,
+.s7-jester,
+.s7-puddle {
+  transform-origin: 50% 100%;
+}
+
+.s7-suspect:disabled {
+  cursor: default;
+}
+
+.s7-suspect:not(:disabled) {
+  cursor: pointer;
+}
+
+.s7-suspect:not(:disabled):hover .s7-art,
+.s7-suspect:focus-visible .s7-art {
+  filter: drop-shadow(0 0 8px #f4b942) brightness(1.08);
+}
+
+.s7-suspect.is-cleared .s7-art {
+  filter: saturate(0.75) brightness(0.92);
+}
+
+.s7-suspect.is-target .s7-art {
+  filter: drop-shadow(0 0 10px #e05a4a);
+}
+
+.s7-suspect.is-guilty .s7-art {
+  filter: drop-shadow(0 0 14px #e05a4a) brightness(0.85);
+}
+
+.s7-badge {
+  position: absolute;
+  left: 50%;
+  top: 8%;
+  translate: -50% 0;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #2d6a4f;
+  color: #e9f7ee;
+  font: 700 12px / 1.4 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.s7-badge[hidden] {
+  display: none;
+}
+
+.s7-carafe {
+  transform-origin: 50% 90%;
+}
+
+.s7-jester,
+.s7-puddle {
+  z-index: 3;
+}
+
+.s7-puddle {
+  transform-origin: 50% 50%;
+}
+
+.s7-fly {
+  position: absolute;
+  z-index: 6;
+  width: 6%;
+  aspect-ratio: 1;
+  margin: -3% 0 0 -3%;
+  pointer-events: none;
+}
+
+.s7-fly[hidden] {
+  display: none;
+}
+
+.s7-fly img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px #000a);
+}
+
+.s7-fly.is-stuck {
+  z-index: 2;
+}
+
+/* Bandeau haut : patience royale (cœurs), bougie, compteur */
+.s7-top {
+  position: absolute;
+  left: 1.5%;
+  top: 2%;
+  right: 1.5%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.s7-hearts {
+  display: flex;
+  gap: 4px;
+}
+
+.s7-heart svg {
+  width: 26px;
+  height: 24px;
+  display: block;
+  fill: #d23a3a;
+  stroke: #2a0a0a;
+  stroke-width: 1.5;
+}
+
+.s7-heart.is-lost svg {
+  fill: #3a2a2a;
+  opacity: 0.6;
+}
+
+.s7-candle {
+  position: relative;
+  width: 160px;
+  height: 18px;
+  border-radius: 9px;
+  background: #1a120c;
+  border: 1px solid #d9a441;
+  overflow: hidden;
+}
+
+.s7-candle span {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #f6e7c1, #f4b942);
+  transform-origin: 0 50%;
+}
+
+.s7-candle.is-low span {
+  background: linear-gradient(90deg, #f4b942, #e05a4a);
+}
+
+.s7-candle b {
+  position: relative;
+  display: block;
+  text-align: center;
+  font: 700 12px / 18px system-ui, sans-serif;
+  color: #2a1a0e;
+}
+
+.s7-counter {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(20, 12, 6, 0.8);
+  color: #f0e0b8;
+  font: 13px / 1.4 system-ui, sans-serif;
+}
+
+.s7-counter[hidden] {
+  display: none;
+}
+
+.s7-twins {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 11%;
+  translate: -50% 0;
+}
+
+.s7-twins[hidden] {
+  display: none;
+}
+
+/* Jauge de pirouette */
+.s7-gauge {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  top: 9%;
+  width: min(460px, 60%);
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(20, 12, 6, 0.88);
+  border: 2px solid #d9a441;
+  color: #f0e0b8;
+}
+
+.s7-gauge[hidden] {
+  display: none;
+}
+
+/* mini-jeu : toute la jauge est cliquable, sans geste tactile parasite */
+.s7-gauge {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+/* retour immédiat : l'aiguille figée vire au vert (touché) ou au rouge (raté) */
+.s7-gauge.is-hit .s7-gauge-needle {
+  background: #b6f0c0;
+  box-shadow: 0 0 12px #46be5a;
+}
+
+.s7-gauge.is-miss .s7-gauge-needle {
+  background: #ff8a7a;
+  box-shadow: 0 0 12px #d23a2a;
+}
+
+.s7-gauge-track {
+  position: relative;
+  width: 100%;
+  height: 26px;
+  border-radius: 13px;
+  background: #3a1c14;
+  overflow: hidden;
+}
+
+.s7-gauge-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(70, 190, 90, 0.6);
+  border-inline: 2px solid #b6f0c0;
+}
+
+.s7-gauge-needle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  border-radius: 3px;
+  background: #f6e7c1;
+  box-shadow: 0 0 8px #f4b942;
+}
+
+.s7-gauge-btn {
+  width: 100%;
+  padding: 10px;
+  font-weight: 700;
+}
+
+/* Bulle de dialogue (double visuel de toute réplique) */
+.s7-speech {
+  position: absolute;
+  z-index: 5;
+  left: 3%;
+  right: 3%;
+  bottom: 3%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(240, 224, 184, 0.95);
+  border: 2px solid #7a5c2e;
+  color: #2a1a0e;
+  font: 17px / 1.4 Georgia, serif;
+}
+
+.s7-speech p {
+  margin: 0;
+}
+
+.s7-speech-face {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  object-fit: contain;
+}
+
+.s7-speech-face[hidden] {
+  display: none;
+}
+
+/* Panneau d'un suspect : déposition + preuves */
+.s7-panel {
+  width: min(760px, 92%);
+  max-height: 92%;
+  overflow: auto;
+  text-align: left;
+}
+
+.s7-panel-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+}
+
+.s7-panel-face {
+  width: 96px;
+  height: 96px;
+  flex: none;
+  object-fit: contain;
+}
+
+.s7-panel h3 {
+  margin: 0 0 4px;
+  color: #f4b942;
+}
+
+.s7-deposition {
+  font: italic 18px / 1.4 Georgia, serif;
+}
+
+.s7-detail {
+  color: #c9b48a;
+  font-size: 14px !important;
+}
+
+.s7-evidence {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.s7-ev {
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.s7-ev img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.s7-ev:hover,
+.s7-ev:focus-visible {
+  outline: 2px solid #f4b942;
+}
+
+/* Fins */
+.s7-end {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 3, 2, 0.92);
+  color: #d9c7a0;
+  text-align: center;
+}
+
+.s7-end[hidden] {
+  display: none;
+}
+
+.s7-end-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 640px;
+  padding: 18px;
+  font: 17px / 1.5 Georgia, serif;
+}
+
+.s7-end-art {
+  width: 320px;
+  height: 180px;
+  object-fit: contain;
+}
+
+.s7-end h2 {
+  margin: 0;
+  color: #e05a4a;
+}
+
+.s7-end.is-win h2 {
+  color: #f4b942;
+}
+
+.s7-end p {
+  margin: 0;
+}
+
+.s7-rank strong {
+  color: #f4b942;
+  font-size: 22px;
+}
+
+.s7-stats {
+  font: 13px / 1.4 system-ui, sans-serif;
+  color: #a8987a;
+}
