@@ -16,4 +16,5 @@ describe('audit puzzle (salle 6)', () => {
     const chandelles = result.rows.find((r) => r.id === 'chandelles');
     expect(chandelles?.ignoredReceipts).toEqual(['q10-trap']);
   });
+
 });

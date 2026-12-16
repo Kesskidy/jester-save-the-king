@@ -1,0 +1,365 @@
+/* ============================================================================
+ * SALLE 1 — L'office de service (bougie, bocaux, cadenas, tige + crochet, clé)
+ * ============================================================================ */
+
+/* Perspective 3D isolée sur l'encadrement de porte uniquement (évite de créer un stacking context sur .s1-scene) */
+.s1-door-stage {
+  position: absolute;
+  perspective: 1400px;
+  pointer-events: none;
+}
+
+.s1-door-leaf {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+
+.s1-bon {
+  position: absolute;
+  padding: 6px;
+  background: #f0e0b8;
+  color: #2a1a0e;
+  font: 600 clamp(8px, 1cqw, 13px) / 1.3 Georgia, serif;
+  text-align: center;
+  transform: rotate(-3deg);
+  box-shadow: 0 2px 6px #0008;
+  border: 0;
+  cursor: zoom-in;
+}
+
+.s1-bon[hidden] {
+  display: none;
+}
+
+.s1-bon-zoom {
+  padding: 28px 36px;
+  background: #f0e0b8;
+  color: #2a1a0e;
+  font: 22px / 1.5 Georgia, serif;
+  transform: rotate(-2deg);
+  box-shadow: 0 4px 14px #000a;
+}
+
+.s1-rod-hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  z-index: 4;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.s1-rod-hit[hidden] {
+  display: none;
+}
+
+.s1-rod-hit:hover,
+.s1-rod-hit:focus-visible {
+  background: rgba(244, 185, 66, 0.12);
+  box-shadow: 0 0 14px rgba(244, 185, 66, 0.55);
+}
+
+/* Grand calque noir troué, centré sur la mèche */
+.s1-dark {
+  position: absolute;
+  left: -200cqw;
+  top: -200cqw;
+  width: 400cqw;
+  height: 400cqw;
+  z-index: 9;
+  pointer-events: none;
+  transform: translate(50cqw, 34cqw);
+}
+
+.s1-dark::before,
+.s1-dark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.s1-dark::before {
+  background: radial-gradient(
+    circle 11cqw at 50% 50%,
+    rgba(0, 0, 0, 0) 0,
+    rgba(10, 5, 0, 0.35) 45%,
+    rgba(0, 0, 0, 0.9) 80%,
+    #000 100%
+  );
+  animation: s1-flicker 2.3s infinite;
+}
+
+.s1-dark::after {
+  background: radial-gradient(circle 6cqw at 50% 50%, rgba(255, 170, 60, 0.22), rgba(255, 140, 40, 0) 100%);
+  animation: s1-glow 1.7s infinite;
+}
+
+@keyframes s1-flicker {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.035); }
+  21% { transform: scale(0.975); }
+  34% { transform: scale(1.02); }
+  47% { transform: scale(0.985); }
+  58% { transform: scale(1.04); }
+  71% { transform: scale(0.97); }
+  86% { transform: scale(1.015); }
+}
+
+@keyframes s1-glow {
+  0%, 100% { opacity: 0.8; }
+  18% { opacity: 1; }
+  31% { opacity: 0.6; }
+  52% { opacity: 0.95; }
+  67% { opacity: 0.7; }
+  83% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s1-dark::before,
+  .s1-dark::after {
+    animation: none;
+  }
+}
+
+/* Le bougeoir remplace le curseur dans la salle 1 hors zooms/overlays HUD */
+.game-stage:not([data-overlay-open="true"]) .s1-scene.is-candlelit:not(:has(.s1-zoom:not([hidden]))),
+.game-stage:not([data-overlay-open="true"]) .s1-scene.is-candlelit:not(:has(.s1-zoom:not([hidden]))) > :not(.s1-zoom),
+.game-stage:not([data-overlay-open="true"]) .s1-scene.is-candlelit:not(:has(.s1-zoom:not([hidden]))) > :not(.s1-zoom) * {
+  cursor: none !important;
+}
+
+.s1-candle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 9;
+  width: 7cqw;
+  margin-left: -3.05cqw;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.s1-candle.is-lit {
+  opacity: 1;
+}
+
+.s1-scene:has(.s1-zoom:not([hidden])) .s1-candle,
+.game-stage[data-overlay-open="true"] .s1-candle {
+  display: none;
+}
+
+.s1-vial {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.s1-vial img {
+  width: 110px;
+  height: 110px;
+  object-fit: contain;
+  flex: none;
+}
+
+.s1-hallmark {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgba(244, 185, 66, 0.16);
+  border: 1px solid rgba(244, 185, 66, 0.5);
+  color: var(--ui-gold-bright);
+  font-size: 20px;
+}
+
+/* Porte de l'office */
+.s1-hot[data-layer="salle1_obj_porte"] {
+  transform-origin: 0% 50%;
+}
+
+.s1-doorway {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 40% at 50% 92%, #1d1611, #000 75%);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.s1-doorway.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.s1-doorway.is-leaving {
+  z-index: 20;
+  cursor: default;
+}
+
+/* Bocaux vidéo + fallback image */
+.s1-jar-video {
+  position: relative;
+  width: min(540px, 76cqw, 78cqh);
+  aspect-ratio: 1;
+  flex: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 78%, transparent 99%);
+  mask-image: linear-gradient(#000 78%, transparent 99%);
+}
+
+.s1-jar-video canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 0%;
+}
+
+.s1-jar-video video {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.s1-jar-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 28px;
+}
+
+.s1-jar-fallback-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.s1-jar-fallback-img {
+  height: 140px;
+  object-fit: contain;
+}
+
+.s1-jar-fallback-lid {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(#a6763f, #6d472c);
+  border: 4px solid #3d2716;
+}
+
+.s1-jar-fallback-lid img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+/* Cadenas à 3 bagues */
+.s1-lock {
+  position: relative;
+  height: min(432px, 66cqh);
+  aspect-ratio: 581 / 800;
+  flex: none;
+}
+
+.s1-lock-body,
+.s1-lock-shackle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.s1-lock-body {
+  clip-path: inset(37.5% 0 0 0);
+  z-index: 2;
+}
+
+.s1-lock-shackle {
+  clip-path: inset(0 0 62.5% 0);
+  z-index: 0;
+}
+
+.s1-ring {
+  position: absolute;
+  top: 53.1%;
+  width: 16.5%;
+  height: 144px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  z-index: 1;
+  background: linear-gradient(#000b, #0000 30%, #0000 70%, #000b), #e2d3ad;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.s1-ring::after {
+  content: '';
+  position: absolute;
+  inset: 48px 0;
+  border: 2px solid #f4b942;
+  border-width: 2px 0;
+  pointer-events: none;
+}
+
+.s1-ring:focus-visible {
+  outline: 3px solid #f4b942;
+}
+
+.s1-strip span {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border-bottom: 1px solid #0002;
+}
+
+.s1-strip span img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.s1-lock-btn {
+  position: absolute;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  padding: 0;
+  border: 2px solid #2a1c10;
+  border-radius: 50%;
+  background: #d9a441;
+  color: #2a1c10;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.s1-lock-btn:hover,
+.s1-lock-btn:focus-visible {
+  background: #f4c766;
+  outline: none;
+}
+
+.s1-canvas {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border-radius: 6px;
+  touch-action: none;
+  cursor: crosshair;
+}

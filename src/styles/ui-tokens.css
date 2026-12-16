@@ -1,0 +1,474 @@
+/* ============================================================================
+ * CHARTE UI HARMONISÉE — Le Bouffon et le banquet empoisonné
+ * Palette tirée des plaques pierre/or (common_ui_fermer, common_ui_son-on/off)
+ * et séparation stricte entre typographie Hors-RP (indicative) et RP (manuscrite).
+ * ============================================================================ */
+
+:root {
+  /* --- Typographies --- */
+  /* Hors-RP (purement indicatif : descriptions d'items, boutons, HUD, chrono, tooltips) */
+  --font-ui-display: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --font-ui-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* RP (documents manuscrits, carnet libre du joueur, parchemins, billets) */
+  --font-rp-hand: 'Bad Script', 'Segoe Print', cursive;
+  --font-rp-scrawl: 'Reenie Beanie', 'Segoe Print', cursive;
+
+  /* --- Palette ardoise / or / parchemin (harmonisée avec les icônes common_ui_*) --- */
+  --ui-slate: #535a66;
+  --ui-slate-mid: #3a404a;
+  --ui-slate-dark: #22262e;
+  --ui-slate-deep: #14171d;
+  --ui-ink-border: #12151a;
+
+  --ui-gold: #e5b13a;
+  --ui-gold-bright: #ffe066;
+  --ui-gold-deep: #9c6f1c;
+  --ui-gold-glow: rgba(244, 185, 66, 0.45);
+
+  --ui-crimson: #c82e2e;
+  --ui-crimson-soft: #ff8a7a;
+  --ui-ok: #5bc46d;
+  --ui-warn: #f4b942;
+
+  --ui-parchment: #f5ebd3;
+  --ui-parchment-warm: #ebd9b2;
+  --ui-parchment-ink: #20160d;
+  --ui-parchment-muted: #5c452d;
+
+  --ui-text: #f3ede0;
+  --ui-text-muted: #c2b8a3;
+
+  /* --- Géométrie & ombres --- */
+  --ui-radius-sm: 4px;
+  --ui-radius-md: 8px;
+  --ui-radius-lg: 12px;
+  --ui-shadow-plaque: 0 6px 18px rgba(0, 0, 0, 0.72);
+  --ui-shadow-comic: 4px 4px 0 rgba(16, 11, 8, 0.76);
+  --ui-shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.84);
+
+  /* --- Couches Z partagées dans une scène 16:9 --- */
+  --z-hud: 45;
+  --z-bubble: 48;
+  --z-audio: 55;
+  --z-modal: 90;
+  --z-pouch: 100;
+  --z-notebook: 120;
+  --z-close: 1300;
+}
+
+/* ============================================================================
+ * 1. BOUTON FERMER UNIFIÉ (icône common_ui_fermer.webp)
+ * Règle UX : réservé UNIQUEMENT aux vues plein écran où le clic extérieur
+ * n'est pas possible (ex. sac d'inventaire, table de déchiffrement).
+ * Les modales flottantes (zooms, inspection, carnet) se ferment au clic dehors.
+ * ============================================================================ */
+.ui-close-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78));
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.ui-close-btn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.ui-close-btn:hover,
+.ui-close-btn:focus-visible {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 10px rgba(244, 185, 66, 0.85));
+}
+
+.ui-close-btn:active {
+  transform: scale(0.95);
+}
+
+.ui-close-btn:focus-visible {
+  outline: 2px solid var(--ui-gold-bright);
+  outline-offset: 3px;
+}
+
+/* ============================================================================
+ * 2. BOUTONS UI HORS-RP (ardoise biseautée + or)
+ * ============================================================================ */
+.ui-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--ui-radius-sm);
+  border: 1.5px solid var(--ui-gold-deep);
+  background: linear-gradient(180deg, var(--ui-slate-mid), var(--ui-slate-dark));
+  color: var(--ui-text);
+  font-family: var(--font-ui-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.ui-btn:hover:not(:disabled),
+.ui-btn:focus-visible:not(:disabled) {
+  border-color: var(--ui-gold-bright);
+  background: linear-gradient(180deg, var(--ui-slate), var(--ui-slate-mid));
+  color: #fff;
+}
+
+.ui-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ui-btn:focus-visible {
+  outline: 2px solid var(--ui-gold-bright);
+  outline-offset: 2px;
+}
+
+.ui-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.ui-btn.is-primary {
+  border-color: var(--ui-gold);
+  background: linear-gradient(180deg, #b88424, #7a5210);
+  color: #fff8e6;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.ui-btn.is-primary:hover:not(:disabled),
+.ui-btn.is-primary:focus-visible:not(:disabled) {
+  border-color: var(--ui-gold-bright);
+  background: linear-gradient(180deg, #d19b2e, #916216);
+}
+
+.ui-btn.is-danger {
+  border-color: var(--ui-crimson);
+  background: linear-gradient(180deg, #8b2020, #591313);
+  color: #ffecec;
+}
+
+.ui-btn.is-ghost {
+  border-color: rgba(229, 177, 58, 0.35);
+  background: rgba(20, 23, 29, 0.72);
+  color: var(--ui-text-muted);
+}
+
+/* ============================================================================
+ * 3. CARTES & PANNEAUX HORS-RP (descriptions d'items, encarts indicatifs)
+ * Harmonisé avec le cadre ardoise + filet doré des icônes common_ui_*.
+ * ============================================================================ */
+.ui-card {
+  position: relative;
+  padding: 20px 24px;
+  border-radius: var(--ui-radius-md);
+  background: linear-gradient(180deg, rgba(46, 51, 60, 0.96), rgba(24, 27, 34, 0.98));
+  border: 2px solid var(--ui-gold-deep);
+  box-shadow:
+    inset 0 0 0 1px rgba(229, 177, 58, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    var(--ui-shadow-modal);
+  color: var(--ui-text);
+  font-family: var(--font-ui-body);
+}
+
+.ui-card-title {
+  margin: 0 0 8px;
+  font-family: var(--font-ui-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ui-gold-bright);
+}
+
+.ui-card-body {
+  margin: 0;
+  font-family: var(--font-ui-body);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ui-text);
+}
+
+.ui-card-body b,
+.ui-card-body strong {
+  color: #fff6dc;
+  font-weight: 600;
+}
+
+.ui-card-muted {
+  margin: 8px 0 0;
+  font-family: var(--font-ui-body);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ui-text-muted);
+}
+
+.ui-kicker {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(229, 177, 58, 0.14);
+  border: 1px solid rgba(229, 177, 58, 0.38);
+  font-family: var(--font-ui-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-gold);
+}
+
+/* Harmonisation directe de la carte d'inspection d'objet hors-RP dans la bourse */
+.pouch-inspect-object {
+  background: linear-gradient(180deg, rgba(46, 51, 60, 0.97), rgba(22, 26, 33, 0.98)) !important;
+  border: 2px solid var(--ui-gold-deep) !important;
+  border-radius: var(--ui-radius-md) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(229, 177, 58, 0.28),
+    var(--ui-shadow-modal) !important;
+  color: var(--ui-text) !important;
+}
+
+.pouch-inspect-detail {
+  font-family: var(--font-ui-body) !important;
+  font-size: 15px !important;
+  line-height: 1.55 !important;
+  color: var(--ui-text) !important;
+}
+
+.pouch-inspect-kicker {
+  display: inline-block !important;
+  margin-bottom: 6px !important;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(229, 177, 58, 0.14);
+  border: 1px solid rgba(229, 177, 58, 0.35);
+  font-family: var(--font-ui-body) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  color: var(--ui-gold) !important;
+}
+
+.pouch-inspect-detail h3 {
+  font-family: var(--font-ui-display) !important;
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  color: var(--ui-gold-bright) !important;
+}
+
+.pouch-inspect-detail p {
+  font-family: var(--font-ui-body) !important;
+  font-size: 14.5px !important;
+  line-height: 1.55 !important;
+  color: var(--ui-text) !important;
+}
+
+/* ============================================================================
+ * 4. BULLES DE DIALOGUE (style BD unifié) & BANDEAUX INDICATIFS
+ * ============================================================================ */
+.ui-bubble {
+  position: relative;
+  padding: 11px 16px;
+  background: var(--ui-parchment);
+  color: var(--ui-parchment-ink);
+  border: 2.5px solid #1e1610;
+  border-radius: 6px;
+  box-shadow: var(--ui-shadow-comic);
+  font-family: var(--font-ui-body);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.ui-bubble-speaker {
+  margin: 0 0 3px;
+  font-family: var(--font-ui-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7c3810;
+}
+
+.ui-bubble-text {
+  margin: 0;
+  font-family: var(--font-ui-body);
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ui-parchment-ink);
+}
+
+.ui-bubble.has-tail-bl::before,
+.ui-bubble.has-tail-bl::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  transform-origin: 0 0;
+  transform: skewX(-26deg);
+}
+
+.ui-bubble.has-tail-bl::before {
+  left: 16px;
+  bottom: -16px;
+  border-width: 16px 15px 0 0;
+  border-color: #1e1610 transparent transparent transparent;
+}
+
+.ui-bubble.has-tail-bl::after {
+  left: 18px;
+  bottom: -11px;
+  border-width: 12px 11px 0 0;
+  border-color: var(--ui-parchment) transparent transparent transparent;
+}
+
+.ui-bubble.has-tail-br::before,
+.ui-bubble.has-tail-br::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  transform-origin: 0 0;
+  transform: skewX(26deg);
+}
+
+.ui-bubble.has-tail-br::before {
+  right: 16px;
+  bottom: -16px;
+  border-width: 16px 0 0 15px;
+  border-color: #1e1610 transparent transparent transparent;
+}
+
+.ui-bubble.has-tail-br::after {
+  right: 18px;
+  bottom: -11px;
+  border-width: 12px 0 0 11px;
+  border-color: var(--ui-parchment) transparent transparent transparent;
+}
+
+/* Variante hors-RP / indicative (encart narration, indice système, pensée) */
+.ui-bubble.is-indicative {
+  background: linear-gradient(180deg, rgba(44, 49, 58, 0.95), rgba(25, 29, 36, 0.97));
+  border: 2px solid var(--ui-gold-deep);
+  box-shadow: inset 0 0 0 1px rgba(229, 177, 58, 0.22), var(--ui-shadow-plaque);
+  color: var(--ui-text);
+}
+
+.ui-bubble.is-indicative .ui-bubble-speaker {
+  color: var(--ui-gold);
+}
+
+.ui-bubble.is-indicative .ui-bubble-text {
+  color: var(--ui-text);
+}
+
+.ui-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.ui-choice-btn {
+  appearance: none;
+  padding: 6px 12px;
+  border-radius: var(--ui-radius-sm);
+  border: 1.5px solid rgba(229, 177, 58, 0.55);
+  background: rgba(24, 27, 34, 0.9);
+  color: var(--ui-parchment);
+  font-family: var(--font-ui-body);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.ui-choice-btn:hover:not(:disabled),
+.ui-choice-btn:focus-visible:not(:disabled) {
+  background: rgba(58, 64, 74, 0.96);
+  border-color: var(--ui-gold-bright);
+  color: #fff;
+}
+
+.ui-choice-btn.is-accent {
+  border-color: var(--ui-gold);
+  color: var(--ui-gold-bright);
+  font-weight: 600;
+}
+
+/* Bandeau indicatif discret (notification / retour hors-RP) */
+.ui-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: var(--ui-radius-sm);
+  background: rgba(22, 25, 31, 0.92);
+  border: 1.5px solid var(--ui-gold-deep);
+  box-shadow: var(--ui-shadow-plaque);
+  color: var(--ui-text);
+  font-family: var(--font-ui-body);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.ui-toast.is-ok {
+  border-color: var(--ui-ok);
+  color: #d3f9d8;
+}
+
+.ui-toast.is-err {
+  border-color: var(--ui-crimson);
+  color: #ffd8d8;
+}
+
+/* Harmonisation des bulles BD salle 4 & salle 7 vers la même typographie indicative lisible */
+.s4-bd-bubble {
+  font-family: var(--font-ui-body) !important;
+  font-size: 14.5px !important;
+  line-height: 1.45 !important;
+  background: var(--ui-parchment) !important;
+  color: var(--ui-parchment-ink) !important;
+}
+
+.s4-speaker {
+  font-family: var(--font-ui-display) !important;
+}
+
+.s7-speech {
+  font-family: var(--font-ui-body) !important;
+  font-size: 15px !important;
+  background: rgba(245, 235, 211, 0.96) !important;
+  border-color: #1e1610 !important;
+  color: var(--ui-parchment-ink) !important;
+  box-shadow: var(--ui-shadow-comic);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-close-btn,
+  .ui-btn,
+  .ui-choice-btn {
+    transition: none;
+  }
+}

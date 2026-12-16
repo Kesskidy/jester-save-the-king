@@ -1,28 +1,31 @@
 import './lab.css';
 import type { LabDemo } from '../engine/types';
-import { createBalanceS6Demo } from './demos/balance-s6';
-import { createCandleKeyS1Demo } from './demos/candle-key-s1';
-import { createChainsS3Demo } from './demos/chains-s3';
-import { createCrankTunnelS5Demo } from './demos/crank-tunnel-s5';
-import { createInventoryDndDemo } from './demos/inventory-dnd';
-import { createPuppetCaesarS4Demo } from './demos/puppet-caesar-s4';
-import { createStealthReflexDemo } from './demos/stealth-reflex-s2-s7';
+import { createPouchCraftDemo } from './demos/pouch-craft';
+import { createUiKitDemo } from './demos/ui-kit';
+
+const ROOM_LINKS: ReadonlyArray<{ n: number; label: string }> = [
+  { n: 1, label: 'S1' },
+  { n: 2, label: 'S2' },
+  { n: 3, label: 'S3' },
+  { n: 4, label: 'S4' },
+  { n: 5, label: 'S5' },
+  { n: 6, label: 'S6' },
+  { n: 7, label: 'S7' },
+];
 
 export function mountLabShell(container: HTMLElement): void {
-  const demos: LabDemo[] = [
-    createChainsS3Demo(),
-    createInventoryDndDemo(),
-    createCandleKeyS1Demo(),
-    createPuppetCaesarS4Demo(),
-    createCrankTunnelS5Demo(),
-    createBalanceS6Demo(),
-    createStealthReflexDemo(),
-  ];
+  const demos: LabDemo[] = [createUiKitDemo(), createPouchCraftDemo()];
 
   container.innerHTML = `
     <div class="lab-layout">
-      <header class="lab-topbar" role="tablist" aria-label="Prototypes mécaniques">
-        <span class="lab-brand">LAB MÉCANIQUES</span>
+      <header class="lab-topbar" role="tablist" aria-label="Outils UI et inventaire">
+        <span class="lab-brand">LAB OUTILS</span>
+        <div class="lab-tabs" data-slot="tabs"></div>
+        <nav class="lab-quick-links" aria-label="Accès direct aux salles">
+          <a class="lab-link is-home" href="./">Jeu</a>
+          ${ROOM_LINKS.map((r) => `<a class="lab-link" href="?salle=${r.n}">${r.label}</a>`).join('')}
+          <a class="lab-link" href="?salle=1&debug=1">Debug</a>
+        </nav>
       </header>
       <main class="lab-stage-wrap">
         <section class="lab-stage" data-slot="stage"></section>
@@ -30,9 +33,9 @@ export function mountLabShell(container: HTMLElement): void {
     </div>
   `;
 
-  const topbar = container.querySelector<HTMLElement>('.lab-topbar');
+  const tabsHost = container.querySelector<HTMLElement>('[data-slot="tabs"]');
   const stage = container.querySelector<HTMLElement>('[data-slot="stage"]');
-  if (!topbar || !stage) return;
+  if (!tabsHost || !stage) return;
 
   let activeDemo: LabDemo | null = null;
   const tabButtons = new Map<string, HTMLButtonElement>();
@@ -52,6 +55,7 @@ export function mountLabShell(container: HTMLElement): void {
     demo.mount(stage!);
 
     const url = new URL(window.location.href);
+    url.searchParams.set('lab', '1');
     url.searchParams.set('demo', demo.id);
     window.history.replaceState(null, '', url.toString());
   }
@@ -63,7 +67,7 @@ export function mountLabShell(container: HTMLElement): void {
     btn.className = 'lab-tab';
     btn.textContent = demo.label;
     btn.addEventListener('click', () => selectDemo(demo));
-    topbar.appendChild(btn);
+    tabsHost.appendChild(btn);
     tabButtons.set(demo.id, btn);
   }
 

@@ -1,0 +1,524 @@
+/* ============================================================================
+ * BASE DU JEU — Cadre 16:9 unique, écrans globaux, rideau & helpers de scènes
+ * ============================================================================ */
+
+:root {
+  color-scheme: dark;
+  --bg: #08090c;
+  --panel: #1c2028;
+  --panel-alt: #252b36;
+  --border: #3a4252;
+  --text: #e6ebf2;
+  --muted: #98a2b3;
+  --accent: #f4b942;
+  --ok: #38b000;
+  --danger: #e63946;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  color: var(--ui-text, #f3ede0);
+  font-family: var(--font-ui-body, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  overflow: hidden;
+}
+
+/* ---------- Cadre 16:9 centré avec bandes noires ---------- */
+.game-viewport {
+  width: 100vw;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  overflow: hidden;
+}
+
+.game-stage {
+  position: relative;
+  width: min(100vw, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
+  aspect-ratio: 16 / 9;
+  background: #0b0d11;
+  overflow: hidden;
+  user-select: none;
+  container-type: size;
+}
+
+/* IMPORTANT : AUCUN z-index, AUCUN isolation, AUCUNE opacité sur .stage-view-host
+ * pour ne pas créer de stacking context et laisser les modales de salle (z:60..80)
+ * s'intercaler librement avec le HUD (z:45..120). */
+.stage-view-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Rideau de transition & cartons narratifs (toujours au-dessus) ---------- */
+.stage-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  background: #07080b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8%;
+  pointer-events: auto;
+}
+
+.stage-curtain[hidden] {
+  display: none;
+}
+
+.stage-narrative-card {
+  max-width: 64%;
+  text-align: center;
+  color: var(--ui-parchment);
+}
+
+.stage-narrative-title {
+  margin: 0 0 10px;
+  font-family: var(--font-ui-display);
+  font-size: clamp(20px, 2.8cqw, 36px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ui-gold-bright);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.9);
+}
+
+.stage-narrative-sub {
+  margin: 0;
+  font-family: var(--font-ui-display);
+  font-style: italic;
+  font-size: clamp(14px, 1.65cqw, 22px);
+  line-height: 1.5;
+  color: var(--ui-parchment);
+  opacity: 0.92;
+}
+
+/* ---------- Écran d'accueil ---------- */
+.welcome-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0b0d11;
+  overflow: hidden;
+}
+
+.welcome-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.38) contrast(1.06) saturate(0.92);
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.welcome-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(244, 185, 66, 0.14) 0%, rgba(10, 12, 16, 0.72) 60%, rgba(6, 7, 10, 0.96) 100%);
+  pointer-events: none;
+}
+
+.welcome-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 3.2cqw;
+  max-width: 78%;
+  padding: 3.2cqw 4cqw;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(32, 36, 44, 0.9), rgba(16, 18, 24, 0.94));
+  border: 2px solid var(--ui-gold-deep);
+  box-shadow:
+    inset 0 0 0 1px rgba(229, 177, 58, 0.25),
+    0 24px 60px rgba(0, 0, 0, 0.85);
+}
+
+.welcome-portrait {
+  width: 15cqw;
+  max-width: 210px;
+  flex: none;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.85));
+  pointer-events: none;
+}
+
+.welcome-portrait img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.welcome-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2cqw;
+}
+
+.welcome-title {
+  margin: 0;
+  font-family: var(--font-ui-display);
+  font-size: clamp(22px, 3cqw, 40px);
+  font-weight: 700;
+  line-height: 1.12;
+  color: var(--ui-gold-bright);
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.75);
+}
+
+.welcome-pitch {
+  margin: 0;
+  font-family: var(--font-ui-body);
+  font-size: clamp(12.5px, 1.35cqw, 16.5px);
+  line-height: 1.55;
+  color: var(--ui-text);
+  max-width: 46ch;
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 0.6cqw;
+}
+
+.welcome-cta {
+  padding: 10px 22px;
+  font-size: clamp(13px, 1.35cqw, 16px);
+}
+
+.welcome-note {
+  margin: 0;
+  font-size: clamp(11px, 1.05cqw, 13px);
+  color: var(--ui-text-muted);
+}
+
+/* ---------- Écran vidéo plein cadre 16:9 (Intro & Générique) ---------- */
+.video-screen {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.video-screen-player {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #000;
+}
+
+.video-screen-controls {
+  position: absolute;
+  right: 2.2%;
+  bottom: 3.4%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.video-screen-fallback {
+  max-width: 68%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* ---------- Classes communes aux 7 salles (100 % du stage 16:9) ---------- */
+.s1-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+.s1-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+}
+
+.s1-layer {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.s1-layer[hidden] {
+  display: none;
+}
+
+.s1-layer img,
+img.s1-layer {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.s1-hot {
+  cursor: pointer;
+}
+
+.s1-hot:hover img,
+.s1-hot:focus-visible img {
+  filter: drop-shadow(0 0 6px #f4b942) brightness(1.1);
+}
+
+.s1-hot:focus-visible {
+  outline: 2px solid var(--ui-gold-bright);
+  outline-offset: 2px;
+}
+
+.s1-zoom {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  background: rgba(8, 10, 14, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.s1-zoom[hidden] {
+  display: none;
+}
+
+.s1-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 22px;
+  max-width: min(92%, 680px);
+  max-height: 92%;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(40, 44, 52, 0.97), rgba(20, 23, 30, 0.98));
+  border: 2px solid var(--ui-gold-deep);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+  color: var(--ui-text);
+  overflow: auto;
+}
+
+.s1-panel.is-wide {
+  width: min(94%, 960px);
+  max-width: 94%;
+  height: min(92%, 640px);
+}
+
+.s1-panel.is-bare {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.s1-panel p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.s1-close {
+  align-self: center;
+}
+
+.s1-panel.is-bare .s1-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.s1-exit {
+  position: absolute;
+  inset: 0;
+  z-index: 85;
+  background: rgba(8, 10, 14, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ui-parchment);
+  font-family: var(--font-ui-display);
+  font-size: clamp(16px, 2cqw, 24px);
+}
+
+.s1-exit[hidden] {
+  display: none;
+}
+
+.s1-exit p {
+  margin: 0;
+  max-width: 48ch;
+  line-height: 1.5;
+}
+
+.s1-exit small {
+  display: block;
+  margin-top: 8px;
+  font-family: var(--font-ui-body);
+  font-size: 0.72em;
+  color: var(--ui-text-muted);
+}
+
+/* Compatibilité boutons internes (.lab-btn / .wire-card hérités des salles) */
+.lab-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--ui-radius-sm);
+  border: 1.5px solid var(--ui-gold-deep);
+  background: linear-gradient(180deg, var(--ui-slate-mid), var(--ui-slate-dark));
+  color: var(--ui-text);
+  font-family: var(--font-ui-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.lab-btn:hover:not(:disabled),
+.lab-btn:focus-visible:not(:disabled) {
+  border-color: var(--ui-gold-bright);
+  background: linear-gradient(180deg, var(--ui-slate), var(--ui-slate-mid));
+  color: #fff;
+}
+
+.lab-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.lab-btn.is-primary {
+  border-color: var(--ui-gold);
+  background: linear-gradient(180deg, #b88424, #7a5210);
+  color: #fff8e6;
+}
+
+.lab-btn.is-primary:hover:not(:disabled),
+.lab-btn.is-primary:focus-visible:not(:disabled) {
+  border-color: var(--ui-gold-bright);
+  background: linear-gradient(180deg, #d19b2e, #916216);
+}
+
+.wire-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgba(229, 177, 58, 0.42);
+  border-radius: 6px;
+  background: rgba(34, 38, 46, 0.92);
+  color: var(--ui-text);
+  padding: 8px 12px;
+  font-size: 13px;
+  user-select: none;
+  cursor: pointer;
+}
+
+.wire-card:hover,
+.wire-card:focus-visible {
+  border-color: var(--ui-gold-bright);
+  background: rgba(52, 58, 68, 0.96);
+}
+
+.is-drop-hover {
+  outline: 2px solid var(--ui-gold) !important;
+  background: rgba(244, 185, 66, 0.16) !important;
+}
+
+.is-dragging {
+  opacity: 0.45;
+}
+
+.drag-ghost {
+  opacity: 0.92;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Mode ?debug=1 : affiche les hotspots cliquables ---------- */
+.game-stage[data-debug="true"] .s1-hot,
+.game-stage[data-debug="true"] [data-hot],
+.game-stage[data-debug="true"] .s3-gag-hit,
+.game-stage[data-debug="true"] .s3-exit-arch,
+.game-stage[data-debug="true"] .s4-exit-stairs,
+.game-stage[data-debug="true"] .s1-rod-hit {
+  outline: 2px dashed #38d9a9 !important;
+  background: rgba(56, 217, 169, 0.12) !important;
+}
+
+.game-stage[data-debug="true"] .s1-hot::after,
+.game-stage[data-debug="true"] .s3-exit-arch::after,
+.game-stage[data-debug="true"] .s4-exit-stairs::after,
+.game-stage[data-debug="true"] .s1-rod-hit::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #63e6be;
+  font: 600 10px / 1.2 monospace;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 30;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-btn {
+    transition: none;
+  }
+}

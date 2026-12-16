@@ -45,5 +45,5 @@ export interface RoomModule {
 - Commentaires en français autorisés pour expliquer une énigme.
 - Interactions dédiées (souris + tactile via Pointer Events, nettoyées dans `unmount()`) :
   - Lumière de bougie (salle 1) : variables CSS `--lx` / `--ly` sur `pointermove`.
-  - Glisser-déposer (inventaire, marionnette salle 4, tenture et quittances salle 6) : Pointer Events (`setPointerCapture`).
+  - Glisser-déposer (inventaire, marionnette salle 4, tenture, pièces et cadran salle 6) : Pointer Events (`setPointerCapture`).
   - Détection d'oscillation (marionnette salle 4) et détection d'angle cumulé (manivelle salle 5) : logique testable isolée si possible, arrêtée dans `unmount()`.

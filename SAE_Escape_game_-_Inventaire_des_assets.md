@@ -40,11 +40,11 @@ Il y a moins d'images à générer que de fichiers, car certaines planches se d�
 |---|---|---|---|---|---|---|
 | ☐ | `parchemin` | Parchemin vierge : bons, registres, billet, décret, quittances, plan de table | 1 | 1 | Essentiel | prêt |
 | ☐ | `livre` | Livre ouvert vierge : recettes, registre des comptes | 1 | 1 | Essentiel | prêt |
-| ☐ | `coffre-ferme` | Coffre fermé (salles 1, 2, 3, 6) | 1 | 1 | Essentiel | prêt |
-| ☐ | `coffre-ouvert` | Coffre ouvert | 1 | 1 | Essentiel | prêt |
-| ☐ | `cadenas` | Cadenas à bagues vierge, symboles ou chiffres ajoutés en code (salles 1, 2, 6) | 1 | 1 | Essentiel | à écrire |
-| ☐ | `cle` | Clé (couloir et cachots) | 1 | 1 | Essentiel | prêt |
-| ☐ | `flacon` | Flacon vide (salles 1, 4, 6, 7) | 1 | 1 | Essentiel | prêt |
+| ☑ | `coffre-ferme` | Coffre fermé (salles 1, 2, 3, 6) — présents en S1/S2/S3 | 1 | 1 | Essentiel | prêt |
+| ☑ | `coffre-ouvert` | Coffre ouvert — présent en S3 (`ouvert-back` + `ouvert-front`) | 1 | 1 | Essentiel | prêt |
+| ☑ | `cadenas` | Cadenas à bagues vierge, symboles ou chiffres ajoutés en code (salles 1, 2, 6) — présent en S1 | 1 | 1 | Essentiel | à écrire |
+| ☑ | `cle` | Clé (couloir et cachots) — présente en S1 | 1 | 1 | Essentiel | prêt |
+| ☑ | `flacon` | Flacon vide (salles 1, 4, 6, 7) — présent en S1 | 1 | 1 | Essentiel | prêt |
 | ☐ | `cire` | Cachet de cire rouge (plan de table, décret, ordre) | 1 | 1 | Essentiel | à adapter |
 | ☐ | `tenture` | Tenture (salles 5 et 6) | 1 | 1 | Essentiel | à écrire |
 | ☐ | `carnet` | Carnet de preuves | 1 | 1 | Essentiel | à écrire |
@@ -56,39 +56,39 @@ Il y a moins d'images à générer que de fichiers, car certaines planches se d�
 
 | Fait | Asset | Description | Fichiers | À générer | Priorité | Prompt |
 |---|---|---|---|---|---|---|
-| ☐ | `bg-office` | Décor : fond et premier plan | 2 | 2 | Essentiel | à adapter |
+| ☑ | `bg-office` | Décor : fond et premier plan (`salle1_fond`, `dessous-porte`, `dessous-porte_avant`) | 2 | 2 | Essentiel | à adapter |
 | ☐ | `rat` | Rat mort | 1 | 1 | Essentiel | prêt |
 | ☐ | `flacon-dessous` | Dessous du flacon avec le croissant de lune | 1 | 1 | Essentiel | à écrire |
 | ☐ | `epices` | Épices renversées | 1 | 1 | Essentiel | prêt |
-| ☐ | `torchon` | Torchon qui cache le bon | 1 | 1 | Essentiel | à écrire |
-| ☐ | `bocal` | Bocal fermé et bocal ouvert, réutilisés 6 fois | 2 | 1 | Essentiel | à écrire |
-| ☐ | `epices-bocaux` | Six épices à voir dans les bocaux | 6 | 1 | Essentiel | à écrire |
-| ☐ | `tige` | Tige de fer | 1 | 1 | Essentiel | prêt |
-| ☐ | `crochet` | Crochet, assemblé à la tige en code | 1 | 1 | Essentiel | prêt |
+| ☑ | `torchon` | Torchon qui cache le bon | 1 | 1 | Essentiel | à écrire |
+| ☑ | `bocal` | 6 bocaux (`salle1_obj_bocal-*.webp`) + 6 vidéos d'ouverture (`.webm`) | 2 | 1 | Essentiel | à écrire |
+| ☑ | `epices-bocaux` | 6 symboles UI (`salle1_ui_symbole-*.webp`) | 6 | 1 | Essentiel | à écrire |
+| ☑ | `tige` | Tige + crochet assemblés (`salle1_obj_tige-crochet.webp`) | 1 | 1 | Essentiel | prêt |
+| ☐ | `crochet` | Crochet séparé (optionnel si assemblé en code) | 1 | 1 | Essentiel | prêt |
 | ☐ | `seau` | Seau en cuivre | 1 | 1 | Essentiel | à écrire |
 
 ### Salle 2, la cuisine
 
 | Fait | Asset | Description | Fichiers | À générer | Priorité | Prompt |
 |---|---|---|---|---|---|---|
-| ☐ | `bg-cuisine` | Décor : fond et premier plan | 2 | 2 | Essentiel | à adapter |
-| ☐ | `chef-dos` | Maître Queux de dos | 1 | 1 | Essentiel | prêt |
-| ☐ | `chef-pivot` | Maître Queux qui se retourne | 1 | 1 | Essentiel | à écrire |
+| ☑ | `bg-cuisine` | Décor : fond et meubles/objets (`salle2_fond`, `meubles`, `affiche`, `livre`, `coffre`, `mortier`, `porte`) | 2 | 2 | Essentiel | à adapter |
+| ☑ | `chef-dos` | Maître Queux de dos (`salle2_perso_chef-dos.webp`) | 1 | 1 | Essentiel | prêt |
+| ☑ | `chef-pivot` | Maître Queux qui se retourne / surpris (`salle2_perso_chef-surpris.webp`) | 1 | 1 | Essentiel | à écrire |
 | ☐ | `chef-face` | Maître Queux en colère (aussi salle 7) | 1 | 1 | Essentiel | prêt |
 | ☐ | `marmitons` | Deux marmitons | 2 | 1 | Bonus | à écrire |
-| ☐ | `tonneau` | Tonneau pour se cacher | 1 | 1 | Essentiel | à écrire |
+| ☑ | `tonneau` | Tonneau pour se cacher (`salle2_obj_tonneau.webp`) | 1 | 1 | Essentiel | à écrire |
 
 ### Salle 3, la salle des armes
 
 | Fait | Asset | Description | Fichiers | À générer | Priorité | Prompt |
 |---|---|---|---|---|---|---|
-| ☐ | `bg-armes` | Décor, avec le râtelier | 1 | 1 | Essentiel | à adapter |
-| ☐ | `bouclier` | Bouclier vierge | 1 | 1 | Essentiel | prêt |
-| ☐ | `blasons` | Emblèmes : lion, cerf, tour, corbeau, sanglier | 5 | 1 | Essentiel | à adapter |
-| ☐ | `chaine` | Maillon de chaîne, répété en code | 1 | 1 | Essentiel | à écrire |
-| ☐ | `manivelle` | Manivelle en bronze (aussi salle 5) | 1 | 1 | Essentiel | prêt |
-| ☐ | `heaume` | Gag : heaume qui retombe | 1 | 1 | Bonus | à écrire |
-| ☐ | `mannequin` | Gag : mannequin d'entraînement | 1 | 1 | Bonus | à écrire |
+| ☑ | `bg-armes` | Décor, avec le râtelier (`salle3_fond.webp`) | 1 | 1 | Essentiel | à adapter |
+| ☑ | `bouclier` | 5 boucliers complets (`salle3_obj_bouclier-*.webp`) | 1 | 1 | Essentiel | prêt |
+| ☑ | `blasons` | Emblèmes : lion, cerf, tour, corbeau, sanglier (intégrés aux 5 boucliers) | 5 | 1 | Essentiel | à adapter |
+| ☑ | `chaine` | Maillons face & profil (`salle3_obj_maillon-face/profil.webp`), assemblés en code | 1 | 1 | Essentiel | à écrire |
+| ☐ | `manivelle` | Manivelle en bronze (aussi salle 5) — à déposer dans le repo | 1 | 1 | Essentiel | prêt |
+| ☑ | `heaume` | Gag : heaume qui tombe (`salle3_obj_heaume.webp`) + levier haut/bas derrière | 1 | 1 | Bonus | à écrire |
+| ☑ | `mannequin` | Gag : mannequin d'entraînement (`salle3_obj_mannequin.webp`) | 1 | 1 | Bonus | à écrire |
 
 ### Salle 4, les cachots
 
@@ -203,17 +203,17 @@ Il y a moins d'images à générer que de fichiers, car certaines planches se d�
 
 ## À faire en code, sans image
 
-- [ ] lumière de bougie qui suit le curseur
+- [x] lumière de bougie qui suit le curseur *(lab S1)*
 - [ ] bulle de dialogue
-- [ ] inventaire et carnet
+- [x] inventaire et carnet *(prototype lab `inventory-dnd.ts`, à brancher en HUD global)*
 - [ ] chrono et bouton d'indice
-- [ ] tous les textes des documents
-- [ ] six symboles des bocaux
+- [x] tous les textes des documents *(prototype S1/S2/S3/S6)*
+- [x] six symboles des bocaux *(S1 intégrés)*
 - [ ] schéma des phases de lune
 - [ ] graffiti VII-II-IX
-- [ ] roue de déchiffrement
-- [ ] pupilles des portraits
+- [x] roue de déchiffrement *(prototype lab S4)*
+- [x] pupilles des portraits *(prototype lab S5)*
 - [ ] nuage de poussière
-- [ ] jauges (rire, manivelle, réflexe)
+- [x] jauges (rire, manivelle, réflexe) *(prototypes lab S4/S5/S7)*
 - [ ] cœurs de patience
-- [ ] éclairage des maillons
+- [x] éclairage des maillons *(S3 intégré)*

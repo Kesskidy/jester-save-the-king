@@ -1,3 +1,7 @@
+@import '../styles/ui-tokens.css';
+@import '../styles/ui-hud.css';
+@import '../styles/pouch.css';
+
 :root {
   color-scheme: dark;
   --bg: #121418;
@@ -38,7 +42,7 @@ body,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 8px 12px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
@@ -48,9 +52,47 @@ body,
   font-weight: 700;
   font-size: 13px;
   color: var(--accent);
-  margin-right: 8px;
+  margin-right: 4px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.lab-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lab-quick-links {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.lab-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--panel-alt);
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lab-link:hover,
+.lab-link:focus-visible {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.lab-link.is-home {
+  border-color: rgba(244, 185, 66, 0.55);
+  color: var(--accent);
 }
 
 .lab-tab {
@@ -165,74 +207,78 @@ body,
   color: #ff8787;
 }
 
-.wire-box {
-  border: 2px dashed var(--border);
-  border-radius: 6px;
-  background: rgba(37, 43, 54, 0.65);
-  padding: 10px;
-}
-
-.wire-card {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel-alt);
-  color: var(--text);
-  padding: 8px 12px;
-  font-size: 13px;
-  user-select: none;
-  cursor: grab;
-}
-
-.wire-card:active {
-  cursor: grabbing;
-}
-
-.is-drop-hover {
-  outline: 2px solid var(--accent) !important;
-  background: rgba(244, 185, 66, 0.14) !important;
-}
-
-.is-dragging {
-  opacity: 0.45;
-}
-
-.drag-ghost {
-  opacity: 0.92;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-}
-
-.gauge-track {
-  width: 100%;
-  height: 16px;
-  background: #101318;
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  overflow: hidden;
-}
-
-.gauge-fill {
-  height: 100%;
-  width: 100%;
-  background: var(--accent);
-  transform-origin: left center;
-  transform: scaleX(0);
-}
-
-.lab-file-label {
-  display: inline-flex;
+/* Barre lab d'ajout d'items en 1 clic sur ?lab=1&demo=pouch-craft */
+.pouch-lab-picker {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  border: 1px dashed var(--border);
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 11px;
-  color: var(--muted);
-  cursor: pointer;
+  padding: 5px 10px;
+  background: rgba(20, 23, 30, 0.96);
+  border-bottom: 1px solid var(--border);
+  z-index: 15;
 }
 
-.lab-file-label input {
+.pouch-picker-group {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 0 3px 0 6px;
+}
+
+.pouch-picker-group:first-child {
+  margin-left: 0;
+}
+
+.pouch-chip {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+/* Miniature roue de César pour la démo ui-kit */
+.s4-wheel-hud-btn {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.s4-wheel-hud-btn[hidden] {
   display: none;
+}
+
+.s4-wheel-hud-btn:hover,
+.s4-wheel-hud-btn:focus-visible {
+  transform: scale(1.1) rotate(12deg);
+  filter: drop-shadow(0 0 12px rgba(244, 185, 66, 0.92));
+}
+
+.s4-wheel-mini {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.78));
+}
+
+.s4-wheel-outer-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.s4-wheel-inner-mini {
+  position: absolute;
+  left: 21%;
+  top: 21%;
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+  pointer-events: none;
 }

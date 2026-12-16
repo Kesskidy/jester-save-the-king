@@ -11,17 +11,30 @@
 ## `public/assets/common/` (UI, personnages récurrents, sons communs)
 
 ### Interface & personnages
-- `common_ui_carnet.webp` — Icône / couverture du Carnet du Bouffon
-- `common_ui_parchemin.webp` — Fond de modale document (lisible, fort contraste)
-- `common_ui_inventaire-slot.webp` — Emplacement d'objet dans la barre d'inventaire
-- `common_ui_bougie.webp` — Bougie du chrono (base + cire)
+- ✅ `common_ui_bourse-icone.webp` — Icône sac/bourse du Bouffon (HUD bas-gauche)
+- ✅ `common_ui_inventaire-fond-sac.webp` / `common_ui_inventaire-top.webp` — Vue intérieure bourse + main
+- ✅ `common_ui_fermer.webp` — Bouton fermer pierre/or (256×256, réservé aux vues plein écran)
+- ✅ `common_ui_son-on.webp` / `common_ui_son-off.webp` — Bouton son cor médiéval actif / coupé (256×256, HUD haut-droite)
+- ✅ `common_ui_carnet-icone.webp` — Icône du carnet libre du Bouffon (calepin cuir vert forêt, plume et grelot)
+- ✅ `common_ui_carnet-ouvert.webp` — Carnet libre ouvert en **simple page** verticale (gros plan zoomé & scrollable)
+- ✅ Chrono bougie en 4 calques superposés (côté droit) :
+  - `common_ui_bougie-socle.webp` — Bougeoir en laiton (fixe en bas)
+  - `common_ui_bougie-corps.webp` — Colonne cylindrique de cire (masquée/translatée vers le bas sans écrasement)
+  - `common_ui_bougie-sommet.webp` — Sommet fondu + coulures de cire + mèche (glisse sans couture sur la colonne)
+  - `common_ui_bougie-flamme.webp` — Flamme dorée détourée (posée sur la mèche, vacillement CSS + halo radial)
 - `common_ui_coeur-plein.webp` / `common_ui_coeur-vide.webp` — Cœurs de patience royale
 - `common_perso_rat-neutre.webp` / `common_perso_rat-indice.webp` — Compagnon rat (bulle d'indices)
-- `common_perso_bouffon.webp` — Portrait / silhouette du Bouffon
+- ✅ Bouffon, découpé de la fiche perso : `common_perso_bouffon-face|trois-quarts|profil|dos.webp` + portraits ronds `common_perso_bouffon-visage-surpris|narquois|determine.webp`
+- ✅ Poses branchées : `salle2_perso_bouffon-fuite`, `salle2_perso_bouffon-cache`, `salle7_perso_bouffon-pirouette|objection|salut` (salle 7 : vu de dos, `common_perso_bouffon-dos` au repos)
+- ❌ `salle4_perso_bouffon-marionnette` *(prompt dans `Téléchargements/Escape Game Bouffon/bouffon/bouffon-nano-banana/`)* — on ne voit pas le Bouffon en salles 1, 3, 5 et 6
 
 ### Polices (`public/assets/common/fonts/`)
 - Police médiévale/parchemin (`.woff2`) — titres et documents
 - Police sans-serif / serif très lisible (`.woff2`) — UI et textes longs
+
+### Vidéos & cinématiques
+- ✅ `common_video_intro.webm` — Cinématique d'introduction (après l'écran d'accueil, avant la salle 1)
+- ✅ `common_video_generique.webm` — Générique de fin (accessible après la victoire en salle 7)
 
 ### Audio commun
 - `common_music_theme.webm` / `.mp3` — Ambiance château (boucle douce)
@@ -110,8 +123,10 @@
 - `salle5_fond_boyau-couche1.webp` … `salle5_fond_boyau-couche3.webp` *(perspective CSS)*
 - `salle5_obj_lambeau-bleu.webp` *(preuve)*
 - `salle5_obj_livre-comptes.webp` *(couvert de poudre d'or, preuve)*
-- `salle5_obj_tenture.webp`
-- `salle5_fx_poussiere.webp` *(double visuel du mur creux)*
+- `salle5_obj_tenture-barre.webp`, `salle5_obj_tenture-gauche.webp`, `salle5_obj_tenture-droite.webp` *(fond du boyau : barre + deux rideaux séparés ; le droit est le gauche en miroir. Remplace `salle5_obj_tenture.webp`)*
+- `salle5_fx_poussiere-1..3.webp` *(nuages de poussière détourés : effondrement de la niche)*
+- `salle5_fx_eclat-1..6.webp` *(éclats de pierre détourés qui tombent de la niche)*
+- `salle5_obj_niche-effondree.webp` *(même cadrage que `salle5_ui_niche-mecanisme`, brèche transparente sur le boyau)*
 - `salle5_sfx_frappe-plein.webm` / `.mp3`
 - `salle5_sfx_frappe-creux.webm` / `.mp3` *(doublé par `salle5_fx_poussiere`)*
 - `salle5_sfx_grincement.webm` / `.mp3` / `salle5_sfx_tremblement.webm` / `.mp3`
@@ -122,27 +137,36 @@
 - `salle6_fond.webp`
 - `salle6_obj_tenture.webp`
 - `salle6_obj_decret.webp` *(daté 17/12, leurre)*
-- `salle6_obj_registre.webp` *(4 lignes, solde des gardes rayée)*
-- `salle6_obj_quittance-1.webp` … `salle6_obj_quittance-10.webp` *(8 valides + 2 pièges, sceaux distincts)*
-- `salle6_obj_balance-socle.webp` / `salle6_obj_balance-fleau.webp` / `salle6_obj_piece.webp`
-- `salle6_obj_coffret.webp` / `salle6_obj_cadenas-chiffres.webp`
+- `salle6_obj_registre-balance.webp` *(calque du bureau : trébuchet et pièces, ouvre le mini-jeu)*
+- `salle6_obj_balance-socle.webp` / `salle6_obj_balance-fleau.webp` / `salle6_obj_balance-plateau-gauche.webp` / `salle6_obj_balance-plateau-droit.webp` *(trébuchet du mini-jeu)*
+- `salle6_obj_coffret.webp` *(fermé, avec cadran)* / `salle6_obj_coffret-ouvert-fond.webp` / `salle6_obj_coffret-ouvert-devant.webp` *(ouvert, dessiné face à droite : retourné en CSS)*
+- `salle6_ui_bureau.webp` / `salle6_ui_frise.webp` *(textures du panneau du mini-jeu, prélevées dans le fond)*
 - `salle6_obj_sceau-or.webp` *(preuve)*
 - `salle6_obj_flacon-2.webp` *(pièce à conviction, bonus)*
 - `salle6_obj_ordre-requisition.webp` *(preuve)*
-- `salle6_perso_chambellan-sortie.webp` *(cape bleu roi déchirée)*
-- `salle6_sfx_pieces.webm` / `.mp3` — Pièces tombant sur la balance
+- `salle6_perso_chambellan-dos.svg` / `salle6_perso_chambellan-profil.svg` *(sortie animée, cape bleu roi déchirée ; vectorisés depuis le model sheet)*
+  - Profil découpé pour la marche (même cadre 780×1980) : `salle6_perso_chambellan-profil-corps.svg` (sans jambes), `-profil-cuisse.svg` (pivot hanche 455,1292), `-profil-mollet.svg` (mollet + botte, pivot genou 455,1570). Le profil complet a été refait avec deux jambes distinctes.
+- Dessinés en CSS, sans fichier : les 8 pièces, les 3 empreintes du coffret, la plaque `VII · IV · IX` et le cadran 0-9.
+- `salle6_sfx_pieces.webm` / `.mp3` — Pièces tombant sur la balance *(à livrer)*
 
 ---
 
 ## `public/assets/salle7/` — La salle de banquet (finale)
-- `salle7_fond.webp`
-- `salle7_obj_tablee.webp` / `salle7_obj_carafe.webp`
-- `salle7_perso_roi.webp`
-- `salle7_perso_maitre-queux.webp`
-- `salle7_perso_connetable.webp` *(anneau de clé vide)*
-- `salle7_perso_echanson.webp` *(tache de vin sur la manche)*
-- `salle7_perso_chambellan.webp` / `salle7_perso_chambellan-cape-dechiree.webp`
-- `salle7_ui_jauge-pirouette.webp`
+- ✅ `salle7_fond.webp` *(salle vide, trône au fond)*
+- ✅ `salle7_obj_tablee.webp` *(boîte % : x 12.65, y 50.39, w 74.71, h 35.16 ; la coupe centrale est peinte dans la nappe)*
+- ✅ `salle7_obj_carafe.webp` *(boîte % : x 40.92, y 40.33, w 4.63, h 26.99 ; fumée incluse)*
+- ✅ `salle7_perso_roi.webp` + `salle7_perso_roi-visage-joie|colere|etourdi.webp`
+- ✅ `salle7_perso_connetable.webp` *(anneau de clé vide)* + `-visage-bougon|penaud.webp`
+- ✅ `salle7_perso_echanson.webp` *(tache de vin sur la manche)* + `-visage-panique|soulage.webp`
+- ♻️ Maître Queux : `salle2/salle2_perso_chef-surpris.webp` réutilisé
+- ✅ `salle7_perso_chambellan.webp` *(de face, déchirure en bas à gauche de la cape)*
+- ❌ `salle7_perso_chambellan-visage-sur|demasque.webp`
+- ✅ `salle7_perso_bouffon-pirouette|objection|salut.webp` *(de dos)*
+- ✅ `salle7_obj_coupe.webp`
+- ❌ `salle7_fx_flaque-hypocras.webp` *(carafe renversée sur les dalles)*
+- ❌ Fins : `salle7_fin_victoire.webp`, `salle7_fin_roi-effondre.webp`, `salle7_fin_cachot.webp`, `salle7_fin_temps-ecoule.webp`
+- ✅ Mini-jeu pirouette : `salle7_ui_jauge-cadre.webp` *(barre de bois dorée, fente vide ; la zone verte reste en CSS)* + `salle7_ui_jauge-curseur.webp` *(marotte de bouffon, pointe en bas)*
+- Prompts Gemini de tous les ❌ salle 7 : `Téléchargements/salle7-nano-banana/` (hors dépôt)
 - `salle7_fx_pirouette.webp` / `salle7_fx_arrestation.webp`
 - `salle7_fond_fin-victoire.webp`
 - `salle7_fond_fin-roi-effondre.webp` *(défaite pirouette)*
