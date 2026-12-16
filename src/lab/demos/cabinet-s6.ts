@@ -229,6 +229,12 @@ export function createCabinetS6Demo(): LabDemo {
         openCurtain(-1);
       }
     });
+    // Arrivée par le boyau de la salle 5 : la tenture y a déjà été écartée
+    if (sessionStorage.getItem('lab:s6-from-s5')) {
+      sessionStorage.removeItem('lab:s6-from-s5');
+      openCurtain(-1);
+      curtain.hidden = true;
+    }
 
     // ── Décret : l'audit de demain explique les fausses pièces ; lu, il rejoint le carnet.
     listen(hot('decret'), 'click', () => {

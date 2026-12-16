@@ -4,6 +4,7 @@ import { createCrankTracker } from '../../engine/interactions';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
 import type { LabDemo } from '../../engine/types';
 import { stepPortraitSequence, type PortraitId } from '../../puzzles/portraits';
+import { ROOM6_LAYOUT } from './room6-data';
 
 type Room5Phase = 'gallery' | 'tunnel';
 
@@ -73,15 +74,36 @@ const NICHE_ZOOM_SRC = asset('salle5/salle5_ui_niche-mecanisme.webp');
 const GEAR_SRC = asset('salle5/salle5_obj_engrenage.webp');
 const CRANK_ITEM_SRC = asset('salle3/salle3_obj_manivelle.webp');
 const CRANK_TOP_SRC = asset('salle5/salle5_obj_manivelle-top.webp');
-const TUNNEL_BG_SRC = asset('salle5/salle5_fond_boyau.webp');
 const TUNNEL_ARCH_SRC = asset('salle5/salle5_obj_arche-boyau.webp');
 const CURTAIN_SRC = asset('salle5/salle5_obj_tenture.webp');
 const CLOTH_SRC = asset('salle5/salle5_obj_lambeau-bleu.webp');
 const LEDGER_SRC = asset('salle5/salle5_obj_livre-comptes.webp');
+const S6_BG_SRC = asset('salle6/salle6_fond.webp');
 
 const KING_BOX = PORTRAITS[2]!;
 const CRANK_TARGET_TURNS = 5.5;
-const ARCH_COUNT = 4;
+
+// Boyau en vraie perspective : l'arche k est à la profondeur 1 + k·ARCH_GAP, échelle = 1 / (profondeur − caméra).
+// ARCH_GAP ≤ 0,19 garantit que chaque arche cache les bords de la suivante (ouverture = 45 % × 69 % de l'image).
+const ARCH_COUNT = 6;
+const ARCH_GAP = 0.19;
+const LAST_ARCH_DEPTH = 1 + ARCH_GAP * (ARCH_COUNT - 1);
+// arrêt devant la tenture : l'arche précédente y est déjà entièrement effacée (échelle > FADE_TO), pas de pierres en double
+const CAM_STOP = LAST_ARCH_DEPTH - 0.94;
+const ENTER_SCALE = 2.1; // échelle où l'ouverture de la dernière arche remplit tout l'écran
+const CAM_ENTER = LAST_ARCH_DEPTH - 1 / ENTER_SCALE;
+const FADE_FROM = 1.6; // une arche qu'on traverse s'efface entre ces deux échelles
+const FADE_TO = 1.75;
+const LOOK_RANGE = 0.075; // regard latéral à la souris ; ≤ 0,08 pour ne jamais montrer le bord du débord de 4 %
+const BEYOND_REST_SCALE = 1.6; // la Salle 6 vue par l'ouverture, recadrée pour remplir l'arche
+/** Les objets de la Salle 6 aux mêmes coordonnées que dans cabinet-s6 : aucun « pop » au changement de salle. */
+const S6_PROPS = [
+  ['decret', 'salle6_obj_decret'],
+  ['registre', 'salle6_obj_registre-balance'],
+  ['coffret', 'salle6_obj_coffret'],
+] as const;
+const CLOTH_ARCH = 1;
+const LEDGER_ARCH = 3;
 
 /** Icône de bourse en cuir médiévale (en attendant un éventuel common_ui_bourse-icone.webp) */
 const POUCH_ICON_SVG = `
@@ -138,6 +160,11 @@ export function createCrankTunnelS5Demo(): LabDemo {
     let ledgerCollected = false;
     let curtainRatio = 0;
     let curtainOpened = false;
+    let cam = 0;
+    let camOverride: number | null = null; // pendant l'entrée dans la Salle 6
+    let look = 0;
+    let lookTarget = 0;
+    let bobAmp = 0;
 
     // Parallaxe horizontale très douce (0 = bord gauche bloqué, 0.5 = centre, 1 = bord droit bloqué)
     let panCurrent = 0.5;
@@ -240,33 +267,45 @@ export function createCrankTunnelS5Demo(): LabDemo {
 
           <!-- ===== PHASE 2 : BOYAU SECRET EN PERSPECTIVE 3D ===== -->
           <div class="s5-tunnel" data-slot="tunnel" hidden>
-            <img class="s5-tunnel-bg" data-slot="tunnel-bg" src="${TUNNEL_BG_SRC}" alt="Boyau secret" draggable="false" />
-
-            <button type="button" class="s5-tunnel-exit" data-action="enter-s6" hidden
-                    aria-label="Entrer dans le cabinet du Chambellan (Salle 6)">
-              <span>Cabinet du Chambellan →</span>
-            </button>
-
-            <div class="s5-curtain-wrap" data-slot="curtain-wrap">
-              <div class="s5-curtain" data-slot="curtain" role="slider" tabindex="0"
-                   aria-label="Écarter la tenture en la glissant sur le côté"
-                   aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                <img src="${CURTAIN_SRC}" alt="Tenture brodée d’or" draggable="false" />
-              </div>
-            </div>
-
-            <button type="button" class="s5-tunnel-item is-cloth" data-collect="cloth"
-                    aria-label="Ramasser le lambeau de tissu bleu roi (preuve)">
-              <img src="${CLOTH_SRC}" alt="Lambeau de tissu bleu roi" draggable="false" />
-            </button>
-            <button type="button" class="s5-tunnel-item is-ledger" data-collect="ledger"
-                    aria-label="Ramasser le livre de comptes falsifié (preuve)">
-              <img src="${LEDGER_SRC}" alt="Livre de comptes falsifié" draggable="false" />
-            </button>
-
-            <div class="s5-arches-layer" data-slot="arches-layer" aria-hidden="true">
-              ${Array.from({ length: ARCH_COUNT }, (_, i) => `<img class="s5-arch" data-arch="${i}" src="${TUNNEL_ARCH_SRC}" alt="" draggable="false" />`).join('')}
-            </div>
+            <!-- Arches posées à des profondeurs croissantes ; la plus proche au-dessus. La dernière porte la tenture, la Salle 6 derrière. -->
+            ${Array.from({ length: ARCH_COUNT }, (_, k) => {
+              const last = k === ARCH_COUNT - 1;
+              return `
+              <div class="s5-arch" data-arch="${k}" style="z-index:${ARCH_COUNT - k}">
+                ${last
+                  ? `<div class="s5-beyond" style="background-image:url('${S6_BG_SRC}')"></div>
+                     <div class="s5-beyond-art" data-slot="beyond-art">
+                       <img src="${S6_BG_SRC}" alt="" draggable="false" />
+                       ${S6_PROPS.map(([key, file]) => {
+                         const b = ROOM6_LAYOUT[key];
+                         return `<img class="s5-beyond-prop" src="${asset(`salle6/${file}.webp`)}" alt="" draggable="false"
+                                      style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%" />`;
+                       }).join('')}
+                     </div>`
+                  : '<div class="s5-fog"></div>'}
+                <img class="s5-arch-art" src="${TUNNEL_ARCH_SRC}" alt="" draggable="false" />
+                ${k === CLOTH_ARCH
+                  ? `<button type="button" class="s5-tunnel-item is-cloth" data-collect="cloth" data-arch-item="${k}" disabled
+                       aria-label="Ramasser le lambeau de tissu bleu roi accroché à la pierre (preuve)">
+                       <img src="${CLOTH_SRC}" alt="" draggable="false" /></button>`
+                  : ''}
+                ${k === LEDGER_ARCH
+                  ? `<button type="button" class="s5-tunnel-item is-ledger" data-collect="ledger" data-arch-item="${k}" disabled
+                       aria-label="Ramasser le livre de comptes falsifié tombé au sol (preuve)">
+                       <img src="${LEDGER_SRC}" alt="" draggable="false" /></button>`
+                  : ''}
+                ${last
+                  ? `<div class="s5-curtain" data-slot="curtain" role="button" tabindex="-1"
+                          aria-label="Tenture brodée : glisse-la de côté pour l’écarter (ou Entrée)">
+                       <img class="s5-curtain-rod" src="${CURTAIN_SRC}" alt="" draggable="false" />
+                       <img class="s5-curtain-half is-left" data-slot="curtain-l" src="${CURTAIN_SRC}" alt="" draggable="false" />
+                       <img class="s5-curtain-half is-right" data-slot="curtain-r" src="${CURTAIN_SRC}" alt="" draggable="false" />
+                     </div>
+                     <button type="button" class="s5-enter" data-action="enter-s6" hidden
+                             aria-label="Entrer dans le cabinet du Chambellan (Salle 6)"><span>Entrer dans le cabinet</span></button>`
+                  : ''}
+              </div>`;
+            }).join('')}
 
             <div class="s5-tunnel-nav" data-slot="tunnel-nav">
               <button type="button" class="s5-step-btn" data-step="-0.16" aria-label="Reculer dans le boyau">↓</button>
@@ -311,9 +350,10 @@ export function createCrankTunnelS5Demo(): LabDemo {
     const satTrEl = $<HTMLImageElement>('sat-tr');
     const gearSparkEl = $('gear-spark');
     const tunnelEl = $('tunnel');
-    const tunnelBgEl = $('tunnel-bg');
-    const curtainWrapEl = $('curtain-wrap');
     const curtainEl = $('curtain');
+    const curtainLEl = $('curtain-l');
+    const curtainREl = $('curtain-r');
+    const beyondArtEl = $('beyond-art');
     const tunnelExitBtn = root.querySelector<HTMLButtonElement>('[data-action="enter-s6"]');
     const clothBtn = root.querySelector<HTMLButtonElement>('[data-collect="cloth"]');
     const ledgerBtn = root.querySelector<HTMLButtonElement>('[data-collect="ledger"]');
@@ -322,7 +362,8 @@ export function createCrankTunnelS5Demo(): LabDemo {
     const flyingItemEl = $<HTMLImageElement>('flying-item');
     const fadeEl = $('fade');
     const statusEl = $('status');
-    const archEls = Array.from(root.querySelectorAll<HTMLImageElement>('[data-arch]'));
+    const archEls = Array.from(root.querySelectorAll<HTMLElement>('[data-arch]'));
+    const itemEls = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-arch-item]'));
 
     const portraitStates = new Map<PortraitId, PortraitAnimState>();
     for (const p of PORTRAITS) {
@@ -682,7 +723,7 @@ export function createCrankTunnelS5Demo(): LabDemo {
       const switchToTunnel = (): void => {
         galleryEl.hidden = true;
         tunnelEl.hidden = false;
-        updateTunnelRender();
+        renderTunnel();
         setStatus(
           'Le passage secret s’est ouvert ! Scrolle (molette ou flèches ↑/↓) pour avancer dans le boyau et récupère les 2 preuves.',
           'ok',
@@ -808,85 +849,78 @@ export function createCrankTunnelS5Demo(): LabDemo {
     // PHASE 3 : BOYAU 3D MULTI-ARCHES + 2 PREUVES + TENTURE
     // =========================================================
 
-    function updateTunnelRender(): void {
-      const p = tunnelProgress;
+    /** Échelle d'une arche (ou de ce qui y est accroché) vue depuis la caméra. */
+    const archScale = (k: number): number => {
+      const d = 1 + k * ARCH_GAP - cam;
+      return d > 0.05 ? 1 / d : Infinity;
+    };
 
-      const bgScale = 1 + p * 0.44;
-      tunnelBgEl.style.transform = `scale(${bgScale.toFixed(3)})`;
-
-      const travel = p * 2.35;
-      archEls.forEach((arch, idx) => {
-        const z = travel - idx * 0.58 + 0.65;
-        if (z < -0.15 || z > 1.38) {
-          arch.style.opacity = '0';
-          return;
-        }
-        const scale = 0.44 * Math.pow(5.6, Math.max(0, z));
-        let opacity = 1;
-        if (z < 0.15) opacity = Math.max(0, (z + 0.15) / 0.3);
-        else if (z > 0.96) opacity = Math.max(0, 1 - (z - 0.96) / 0.36);
-        if (p > 0.86 && z < 0.7) {
-          opacity *= Math.max(0, 1 - (p - 0.86) / 0.12);
-        }
-        const bright = 0.42 + Math.min(1, Math.max(0, z)) * 0.62;
-        arch.style.transform = `scale(${scale.toFixed(3)})`;
-        arch.style.opacity = opacity.toFixed(3);
-        arch.style.filter = `brightness(${bright.toFixed(2)})`;
+    function renderTunnel(): void {
+      const w = stageEl.clientWidth;
+      const h = stageEl.clientHeight;
+      // Hochement de marche : une oscillation par arche franchie, amplitude liée à la vitesse
+      const bob = Math.sin((cam / ARCH_GAP) * Math.PI * 2) * 0.006 * bobAmp;
+      archEls.forEach((el, k) => {
+        const s = archScale(k);
+        const op = s >= FADE_TO ? 0 : s <= FADE_FROM ? 1 : (FADE_TO - s) / (FADE_TO - FADE_FROM);
+        el.style.visibility = op > 0 ? 'visible' : 'hidden';
+        if (op <= 0) return;
+        el.style.opacity = op.toFixed(3);
+        // Parallaxe : le décalage du regard est proportionnel à l'échelle (le proche bouge plus que le lointain)
+        const x = -look * LOOK_RANGE * s * w;
+        const y = bob * s * h;
+        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
       });
 
-      if (clothBtn && !clothCollected) {
-        const rel = (p - 0.08) / 0.42;
-        const visible = rel > 0.05 && rel < 1.32;
-        clothBtn.hidden = !visible;
-        if (visible) {
-          const clamped = Math.max(0, Math.min(1.3, rel));
-          const scale = 0.25 + Math.pow(clamped, 1.45) * 1.15;
-          const xPct = 41 - clamped * 24;
-          const yPct = 49 + clamped * 6;
-          const op = clamped < 0.2 ? clamped / 0.2 : clamped > 1.05 ? Math.max(0, 1 - (clamped - 1.05) / 0.27) : 1;
-          clothBtn.style.left = `${xPct.toFixed(1)}%`;
-          clothBtn.style.top = `${yPct.toFixed(1)}%`;
-          clothBtn.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
-          clothBtn.style.opacity = op.toFixed(2);
-          clothBtn.style.pointerEvents = rel >= 0.35 && rel <= 1.15 ? 'auto' : 'none';
-        }
+      for (const btn of itemEls) {
+        const s = archScale(Number(btn.dataset.archItem));
+        btn.disabled = camOverride !== null || s < 0.7 || s > 1.65;
       }
 
-      if (ledgerBtn && !ledgerCollected) {
-        const rel = (p - 0.38) / 0.42;
-        const visible = rel > 0.05 && rel < 1.32;
-        ledgerBtn.hidden = !visible;
-        if (visible) {
-          const clamped = Math.max(0, Math.min(1.3, rel));
-          const scale = 0.24 + Math.pow(clamped, 1.45) * 1.18;
-          const xPct = 56 + clamped * 20;
-          const yPct = 56 + clamped * 22;
-          const op = clamped < 0.2 ? clamped / 0.2 : clamped > 1.05 ? Math.max(0, 1 - (clamped - 1.05) / 0.27) : 1;
-          ledgerBtn.style.left = `${xPct.toFixed(1)}%`;
-          ledgerBtn.style.top = `${yPct.toFixed(1)}%`;
-          ledgerBtn.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
-          ledgerBtn.style.opacity = op.toFixed(2);
-          ledgerBtn.style.pointerEvents = rel >= 0.35 && rel <= 1.15 ? 'auto' : 'none';
-        }
-      }
-
-      const curtainScale = 0.34 + p * 0.72;
-      const curtainOpacity = p < 0.15 ? p / 0.15 : 1;
-      curtainWrapEl.style.transform = `translate(-50%, -50%) scale(${curtainScale.toFixed(3)})`;
-      curtainWrapEl.style.opacity = curtainOpacity.toFixed(2);
-      const canDragCurtain = p >= 0.86 && !curtainOpened;
-      curtainEl.classList.toggle('is-interactive', canDragCurtain);
-      curtainEl.style.pointerEvents = canDragCurtain ? 'auto' : 'none';
-      if (tunnelExitBtn) {
-        tunnelExitBtn.hidden = !curtainOpened;
-      }
+      const atCurtain = cam >= CAM_STOP - 0.03 && camOverride === null;
+      curtainEl.classList.toggle('is-interactive', atCurtain && !curtainOpened);
+      curtainEl.tabIndex = atCurtain && !curtainOpened ? 0 : -1;
+      if (tunnelExitBtn) tunnelExitBtn.hidden = !curtainOpened || camOverride !== null;
     }
 
+    /** r = 0 tenture fermée, 1 = les deux pans ramassés contre les montants. */
     function applyCurtainVisual(): void {
-      const shiftPct = curtainRatio * 56;
-      const squishX = 1 - curtainRatio * 0.58;
-      curtainEl.style.transform = `translateX(${shiftPct.toFixed(1)}%) scaleX(${squishX.toFixed(3)})`;
-      curtainEl.setAttribute('aria-valuenow', String(Math.round(curtainRatio * 100)));
+      const gather = 1 - curtainRatio * 0.8;
+      const sway = curtainRatio * 3;
+      curtainLEl.style.transform = `scaleX(${gather.toFixed(3)}) skewY(${(-sway).toFixed(2)}deg)`;
+      curtainREl.style.transform = `scaleX(${gather.toFixed(3)}) skewY(${sway.toFixed(2)}deg)`;
+    }
+
+    function animateCurtainTo(target: number, durationMs: number, ease: string, onDone?: () => void): void {
+      const prog = { r: curtainRatio };
+      const anim = animate(prog, {
+        r: target,
+        duration: motionDuration(durationMs),
+        ease,
+        onUpdate: () => {
+          curtainRatio = prog.r;
+          applyCurtainVisual();
+        },
+        onComplete: () => onDone?.(),
+      });
+      activeAnims.push(anim);
+    }
+
+    function openCurtain(): void {
+      if (curtainOpened) return;
+      curtainOpened = true;
+      curtainEl.classList.remove('is-interactive');
+      animateCurtainTo(1, 700, 'outQuart', () => {
+        renderTunnel();
+        tunnelExitBtn?.focus();
+        const missing = [!clothCollected ? 'le lambeau bleu' : '', !ledgerCollected ? 'le livre de comptes' : ''].filter(Boolean);
+        setStatus(
+          missing.length > 0
+            ? `La tenture s’écarte sur le cabinet du Chambellan. (Tu peux encore reculer pour ramasser ${missing.join(' et ')}.)`
+            : 'La tenture s’écarte sur le cabinet du Chambellan. Avance pour y entrer.',
+          'ok',
+        );
+      });
     }
 
     function collectTunnelProof(which: 'cloth' | 'ledger'): void {
@@ -924,99 +958,65 @@ export function createCrankTunnelS5Demo(): LabDemo {
     clothBtn?.addEventListener('click', () => collectTunnelProof('cloth'));
     ledgerBtn?.addEventListener('click', () => collectTunnelProof('ledger'));
 
+    function stepTunnel(delta: number): void {
+      if (camOverride !== null) return;
+      tunnelTarget = Math.max(0, Math.min(1, tunnelTarget + delta));
+      if (tunnelTarget >= 0.97 && !curtainOpened) {
+        setStatus('Une lourde tenture brodée ferme le boyau. Glisse-la de côté pour l’écarter.');
+      }
+    }
+
     const onTunnelWheel = (e: WheelEvent): void => {
       if (phase !== 'tunnel') return;
       e.preventDefault();
-      const delta = e.deltaY > 0 ? 0.07 : -0.07;
-      tunnelTarget = Math.max(0, Math.min(1, tunnelTarget + delta));
+      stepTunnel(e.deltaY > 0 ? 0.07 : -0.07);
     };
     tunnelEl.addEventListener('wheel', onTunnelWheel, { passive: false });
     cleanups.push(() => tunnelEl.removeEventListener('wheel', onTunnelWheel));
 
     root.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const step = Number(btn.dataset.step ?? '0');
-        tunnelTarget = Math.max(0, Math.min(1, tunnelTarget + step));
-        if (tunnelTarget >= 0.95 && !curtainOpened) {
-          setStatus('Tu es au bout du boyau ! Glisse la tenture rouge vers la droite pour entrer en Salle 6.');
-        }
-      });
+      btn.addEventListener('click', () => stepTunnel(Number(btn.dataset.step ?? '0')));
     });
 
     let curtainPtrId: number | null = null;
     let curtainStartX = 0;
-    let curtainStartRatio = 0;
+    let curtainMoved = false;
 
     const onCurtainDown = (e: PointerEvent): void => {
-      if (curtainOpened || tunnelProgress < 0.86) return;
+      if (!curtainEl.classList.contains('is-interactive')) return;
       e.preventDefault();
       curtainPtrId = e.pointerId;
       curtainEl.setPointerCapture(e.pointerId);
       curtainStartX = e.clientX;
-      curtainStartRatio = curtainRatio;
+      curtainMoved = false;
     };
 
     const onCurtainMove = (e: PointerEvent): void => {
       if (e.pointerId !== curtainPtrId || curtainOpened) return;
       const w = Math.max(120, curtainEl.getBoundingClientRect().width);
       const dx = Math.abs(e.clientX - curtainStartX);
-      curtainRatio = Math.max(0, Math.min(1, curtainStartRatio + dx / (w * 0.62)));
+      if (dx > 4) curtainMoved = true;
+      // Le tissu résiste : on tire sur 40 % de sa largeur pour l'ouvrir en grand
+      curtainRatio = Math.min(1, dx / (w * 0.4));
       applyCurtainVisual();
     };
 
     const onCurtainUp = (e: PointerEvent): void => {
       if (e.pointerId !== curtainPtrId) return;
       curtainPtrId = null;
-      if (curtainEl.hasPointerCapture(e.pointerId)) {
-        curtainEl.releasePointerCapture(e.pointerId);
-      }
-      if (curtainRatio >= 0.5) {
-        curtainOpened = true;
-        const anim = animate(
-          { r: curtainRatio },
-          {
-            r: 1,
-            duration: motionDuration(260),
-            ease: 'outCubic',
-            onUpdate: (a) => {
-              const target = a.targets[0] as { r: number } | undefined;
-              if (target) {
-                curtainRatio = target.r;
-                applyCurtainVisual();
-              }
-            },
-            onComplete: () => {
-              curtainRatio = 1;
-              applyCurtainVisual();
-              updateTunnelRender();
-              const missing = [!clothCollected ? 'le lambeau bleu' : '', !ledgerCollected ? 'le livre de comptes' : ''].filter(Boolean);
-              setStatus(
-                missing.length > 0
-                  ? `Tenture écartée ! (Tu peux encore reculer pour récupérer ${missing.join(' et ')}, ou entrer en Salle 6.)`
-                  : 'Tenture écartée avec toutes les preuves ! Clique pour entrer dans le Cabinet du Chambellan (Salle 6).',
-                'ok',
-              );
-            },
-          },
-        );
-        activeAnims.push(anim);
+      if (curtainEl.hasPointerCapture(e.pointerId)) curtainEl.releasePointerCapture(e.pointerId);
+      if (curtainOpened) return;
+      if (curtainRatio >= 0.4) {
+        openCurtain();
       } else {
-        const snapBack = animate(
-          { r: curtainRatio },
-          {
-            r: 0,
-            duration: motionDuration(220),
-            ease: 'outQuad',
-            onUpdate: (a) => {
-              const target = a.targets[0] as { r: number } | undefined;
-              if (target) {
-                curtainRatio = target.r;
-                applyCurtainVisual();
-              }
-            },
-          },
-        );
-        activeAnims.push(snapBack);
+        animateCurtainTo(0, 650, 'outElastic(1, .45)');
+        if (!curtainMoved) {
+          // Simple clic : la tenture ondule pour montrer qu'elle se tire
+          curtainRatio = 0.12;
+          applyCurtainVisual();
+          animateCurtainTo(0, 650, 'outElastic(1, .4)');
+          setStatus('La tenture est lourde : glisse-la de côté pour l’écarter.');
+        }
       }
     };
 
@@ -1024,6 +1024,12 @@ export function createCrankTunnelS5Demo(): LabDemo {
     curtainEl.addEventListener('pointermove', onCurtainMove);
     curtainEl.addEventListener('pointerup', onCurtainUp);
     curtainEl.addEventListener('pointercancel', onCurtainUp);
+    curtainEl.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && curtainEl.classList.contains('is-interactive')) {
+        e.preventDefault();
+        openCurtain();
+      }
+    });
     cleanups.push(() => {
       curtainEl.removeEventListener('pointerdown', onCurtainDown);
       curtainEl.removeEventListener('pointermove', onCurtainMove);
@@ -1031,15 +1037,44 @@ export function createCrankTunnelS5Demo(): LabDemo {
       curtainEl.removeEventListener('pointercancel', onCurtainUp);
     });
 
-    tunnelExitBtn?.addEventListener('click', () => {
-      setStatus('Transition vers la Salle 6 — Le cabinet du Chambellan (à brancher sur ctx.goTo("room6")).', 'ok');
-    });
+    /** La caméra franchit l'arche : l'ouverture grandit jusqu'à ce que le cabinet remplisse exactement l'écran. */
+    function enterCabinet(): void {
+      if (!curtainOpened || camOverride !== null) return;
+      camOverride = cam;
+      const prog = { c: cam, k: BEYOND_REST_SCALE, look };
+      lookTarget = 0;
+      const anim = animate(prog, {
+        c: CAM_ENTER,
+        k: 1,
+        look: 0,
+        duration: motionDuration(1800),
+        ease: 'inOutSine',
+        onUpdate: () => {
+          camOverride = prog.c;
+          look = prog.look;
+          beyondArtEl.style.transform = `scale(${prog.k.toFixed(4)})`;
+        },
+        onComplete: () => {
+          // Le cabinet occupe maintenant l'écran au pixel près : on passe la main à la Salle 6, tenture déjà écartée
+          sessionStorage.setItem('lab:s6-from-s5', '1');
+          root.dispatchEvent(new CustomEvent('lab:goto', { detail: 'cabinet-s6', bubbles: true }));
+        },
+      });
+      activeAnims.push(anim);
+      setStatus('Tu passes sous l’arche et te glisses dans le cabinet du Chambellan…', 'ok');
+    }
+
+    tunnelExitBtn?.addEventListener('click', enterCabinet);
 
     // Parallaxe souris douce avec légère courbe d'amorti (moins brute aux extrémités)
     const onStagePointerMove = (e: PointerEvent): void => {
-      if (phase !== 'gallery' || crankZoomOpen) return;
+      if (crankZoomOpen) return;
       const r = stageEl.getBoundingClientRect();
       const raw = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+      if (phase === 'tunnel') {
+        if (camOverride === null) lookTarget = raw - 0.5;
+        return;
+      }
       // Smoothstep léger pour des mouvements très progressifs
       panTarget = raw * raw * (3 - 2 * raw);
     };
@@ -1052,10 +1087,10 @@ export function createCrankTunnelS5Demo(): LabDemo {
       } else if (phase === 'tunnel') {
         if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === 'z' || e.key === 'Z') {
           e.preventDefault();
-          tunnelTarget = Math.min(1, tunnelTarget + 0.08);
+          stepTunnel(0.08);
         } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
           e.preventDefault();
-          tunnelTarget = Math.max(0, tunnelTarget - 0.08);
+          stepTunnel(-0.08);
         }
       }
     };
@@ -1092,10 +1127,17 @@ export function createCrankTunnelS5Demo(): LabDemo {
           const cavityShift = (panCurrent - 0.5) * 5;
           nicheCavityEl.style.transform = `translate3d(${cavityShift.toFixed(1)}px, 0, 0)`;
         }
-      } else if (Math.abs(tunnelTarget - tunnelProgress) > 0.0005) {
-        tunnelProgress += (tunnelTarget - tunnelProgress) * (1 - Math.exp(-9 * dt));
+      } else {
+        // Marche amortie : les crans de molette s'enchaînent en un pas continu
+        tunnelProgress += (tunnelTarget - tunnelProgress) * (1 - Math.exp(-4 * dt));
         if (Math.abs(tunnelTarget - tunnelProgress) <= 0.0005) tunnelProgress = tunnelTarget;
-        updateTunnelRender();
+        const prevCam = cam;
+        cam = camOverride ?? tunnelProgress * CAM_STOP;
+        if (camOverride === null) look += (lookTarget - look) * (1 - Math.exp(-3 * dt));
+        const speed = Math.abs(cam - prevCam) / dt;
+        const bobTarget = prefersReducedMotion() || camOverride !== null ? 0 : Math.min(1, speed * 3);
+        bobAmp += (bobTarget - bobAmp) * (1 - Math.exp(-6 * dt));
+        renderTunnel();
       }
 
       rafId = window.requestAnimationFrame(tick);
