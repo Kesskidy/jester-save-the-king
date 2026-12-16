@@ -95,7 +95,10 @@ function createRoom1(): RoomModule {
           .map((j) => layer(jarName(j), `Bocal ${j.color}`))
           .join('')}
         <div class="s1-dark" data-slot="dark" aria-hidden="true"></div>
-        <img class="s1-candle" data-slot="candle" src="${asset('salle1/salle1_obj_bougeoir.webp')}" alt="" aria-hidden="true">
+        <div class="s1-candle" data-slot="candle" aria-hidden="true">
+          <img class="s1-candle-flame" src="${asset('common/common_ui_bougie-flamme.webp')}" alt="" draggable="false">
+          <img class="s1-candle-body" src="${asset('salle1/salle1_obj_bougeoir.webp')}" alt="" draggable="false">
+        </div>
         <div class="s1-zoom" data-slot="zoom" hidden></div>
       </div>
     `;

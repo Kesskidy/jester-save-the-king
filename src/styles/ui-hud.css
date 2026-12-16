@@ -457,8 +457,8 @@
   right: 2%;
   z-index: var(--z-audio);
   display: flex;
-  align-items: center;
-  flex-direction: row-reverse;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
   /* Empêche la zone invisible du tiroir fermé d'intercepter les clics ou d'ouvrir le slider par erreur */
   pointer-events: none;
@@ -508,7 +508,7 @@
   outline-offset: 3px;
 }
 
-/* Tiroir slider qui s'ouvre doucement vers la gauche au survol du bouton ou au focus */
+/* Tiroir slider qui s'ouvre doucement en dessous du bouton au survol ou au focus */
 .audio-hud-drawer {
   display: flex;
   align-items: center;
@@ -521,7 +521,7 @@
     inset 0 0 0 1px rgba(229, 177, 58, 0.25),
     0 6px 16px rgba(0, 0, 0, 0.72);
   opacity: 0;
-  transform: translateX(12px) scale(0.96);
+  transform: translateY(-8px) scale(0.96);
   pointer-events: none;
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
@@ -529,7 +529,7 @@
 .audio-hud-wrap:focus-within .audio-hud-drawer,
 .audio-hud-wrap.is-open .audio-hud-drawer {
   opacity: 1;
-  transform: translateX(0) scale(1);
+  transform: translateY(0) scale(1);
   pointer-events: auto;
 }
 
