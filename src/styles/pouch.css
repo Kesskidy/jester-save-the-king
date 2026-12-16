@@ -78,6 +78,29 @@
   display: none;
 }
 
+.pouch-rat-actor {
+  position: absolute;
+  right: 1.6%;
+  bottom: 2%;
+  width: clamp(86px, 8.6%, 126px);
+  height: auto;
+  aspect-ratio: 1;
+  z-index: 650;
+}
+
+.pouch-rat-bubble-wrap {
+  position: absolute;
+  right: 9.8%;
+  bottom: 16%;
+  z-index: 660;
+  max-width: min(30%, 310px);
+  pointer-events: auto;
+}
+
+.pouch-rat-bubble-wrap[hidden] {
+  display: none;
+}
+
 .pouch-hud-flyer {
   position: absolute;
   left: 0;

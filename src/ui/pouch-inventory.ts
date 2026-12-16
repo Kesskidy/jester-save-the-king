@@ -519,6 +519,10 @@ export function mountPouchInventory(
         <img class="pouch-rp-bg is-pouch-top" src="${pouchTopSrc}" alt="Bourse et main du Bouffon" draggable="false" />
         <div class="pouch-palm-flash" data-slot="palm-flash"
              style="left:${SCENE_ZONES.palm.cxPct}%;top:${SCENE_ZONES.palm.cyPct}%;"></div>
+        <div class="pouch-rat-bubble-wrap" data-slot="rat-bubble" hidden role="status" aria-live="polite"></div>
+        <button type="button" class="rat-actor pouch-rat-actor is-floating" data-slot="pouch-rat" aria-label="Astuce du rat fantôme">
+          <span class="rat-sprite" style="background-image:url('${asset('common/rat_fantome_06_debout.webp')}')"></span>
+        </button>
         <div class="pouch-inspect-modal" data-slot="inspect-modal" hidden role="dialog" aria-modal="true" aria-label="Inspection d'objet"></div>
       </div>
     </div>
@@ -528,10 +532,63 @@ export function mountPouchInventory(
   const palmFlashEl = container.querySelector<HTMLElement>('[data-slot="palm-flash"]');
   const itemsLayer = container.querySelector<HTMLElement>('[data-slot="items-layer"]');
   const inspectModalEl = container.querySelector<HTMLElement>('[data-slot="inspect-modal"]');
+  const pouchRatBtn = container.querySelector<HTMLButtonElement>('[data-slot="pouch-rat"]');
+  const pouchRatBubble = container.querySelector<HTMLElement>('[data-slot="rat-bubble"]');
 
   if (!arena || !itemsLayer || !inspectModalEl) {
     return { syncFromStore: () => {}, destroy: () => {} };
   }
+
+  const POUCH_RAT_TIPS = [
+    'Glisse deux objets dans ta main pour les assembler !',
+    'Clique sur un objet pour l’inspecter.',
+  ] as const;
+  let pouchRatTipIdx = 0;
+
+  function showPouchRatTip(index: number): void {
+    if (!pouchRatBubble) return;
+    pouchRatTipIdx = index % POUCH_RAT_TIPS.length;
+    pouchRatBubble.innerHTML = `
+      <div class="ui-bubble has-tail-br hint-bubble">
+        <p class="ui-bubble-text">${POUCH_RAT_TIPS[pouchRatTipIdx]}</p>
+      </div>
+    `;
+    pouchRatBubble.hidden = false;
+  }
+
+  function closePouchRatTip(): void {
+    if (pouchRatBubble) {
+      pouchRatBubble.hidden = true;
+      pouchRatBubble.innerHTML = '';
+    }
+  }
+
+  if (!store.getFlag('game.pouchRatSeen')) {
+    store.setFlag('game.pouchRatSeen', true);
+    showPouchRatTip(0);
+  }
+
+  const onPouchRatClick = (e: MouseEvent): void => {
+    e.stopPropagation();
+    if (pouchRatBubble?.hidden) {
+      showPouchRatTip(pouchRatTipIdx);
+    } else {
+      showPouchRatTip(pouchRatTipIdx + 1);
+    }
+  };
+  const onPouchBubbleClick = (e: MouseEvent): void => {
+    e.stopPropagation();
+    closePouchRatTip();
+  };
+  const onArenaPointerDown = (e: PointerEvent): void => {
+    if (!pouchRatBubble || pouchRatBubble.hidden) return;
+    const target = e.target as Node | null;
+    if (target && (pouchRatBubble.contains(target) || pouchRatBtn?.contains(target))) return;
+    closePouchRatTip();
+  };
+  pouchRatBtn?.addEventListener('click', onPouchRatClick);
+  pouchRatBubble?.addEventListener('click', onPouchBubbleClick);
+  arena.addEventListener('pointerdown', onArenaPointerDown);
 
   function closeInspect(): void {
     inspectModalEl!.hidden = true;
@@ -1079,6 +1136,9 @@ export function mountPouchInventory(
       window.removeEventListener('resize', onResize);
       window.removeEventListener('keydown', onKeyDown, true);
       inspectModalEl.removeEventListener('click', onModalClick);
+      pouchRatBtn?.removeEventListener('click', onPouchRatClick);
+      pouchRatBubble?.removeEventListener('click', onPouchBubbleClick);
+      arena.removeEventListener('pointerdown', onArenaPointerDown);
       unsubscribe();
       for (const a of activeAnims) a.pause();
       activeAnims = [];

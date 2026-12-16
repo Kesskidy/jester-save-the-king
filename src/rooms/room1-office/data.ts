@@ -14,12 +14,12 @@ export const ROOM1_LAYOUT = {
   'salle1_obj_bocal-violet': { x: 19.27, y: 53.7, w: 3.44, h: 9.81 },
 } as const satisfies Record<string, LayerBox>;
 
-/** Zone cliquable de la tige de fer appuyée dans l'âtre (prête pour le fond mis à jour) */
+/** Position exacte du calque de la tige de fer appuyée contre l'âtre */
 export const ROOM1_ROD_BOX: LayerBox = {
-  x: 89.2,
-  y: 48.8,
-  w: 7.8,
-  h: 35.2,
+  x: 90.55,
+  y: 49.54,
+  w: 5.18,
+  h: 32.48,
 };
 
 export const TOWEL_SPOT = { x: 34.5, y: 64 } as const;
