@@ -7,6 +7,13 @@ describe('assemblage des objets', () => {
     expect(combineItems('chapeau-garde', 'crane-bois')).toBe('marionnette');
   });
 
+  it('la tige de fer et le crochet donnent la tige à crochet, dans les deux sens', () => {
+    expect(combineItems('tige-fer', 'crochet')).toBe('tige-crochet');
+    expect(combineItems('crochet', 'tige-fer')).toBe('tige-crochet');
+    expect(combineItems('tige-crochet', 'tige-fer')).toBeNull();
+    expect(combineItems('tige-crochet', 'crochet')).toBeNull();
+  });
+
   it("le reste ne s'assemble pas", () => {
     expect(combineItems('crane-bois', 'crane-bois')).toBeNull();
     expect(combineItems('marionnette', 'chapeau-garde')).toBeNull();

@@ -1,0 +1,493 @@
+/* ============================================================================
+ * SALLE 2 — La cuisine (furtivité, livre de recettes, coffre à cadenas)
+ * ============================================================================ */
+
+.s2-chef {
+  position: absolute;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+
+.s2-chef-stage {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+}
+
+.s2-chef-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+}
+
+.s2-chef-video.is-under {
+  opacity: 1;
+  z-index: 1;
+}
+
+.s2-chef-video.is-active {
+  opacity: 1;
+  z-index: 2;
+}
+
+.s2-chef-video.is-soft {
+  transition: opacity 85ms linear;
+}
+
+.s2-bubble {
+  position: absolute;
+  padding: 2px 10px;
+  border-radius: 14px;
+  background: #f0e0b8;
+  color: #2a1a0e;
+  font: 700 clamp(12px, 1.6cqw, 22px) Georgia, serif;
+  box-shadow: 0 2px 6px #0008;
+  pointer-events: none;
+}
+
+.s2-bubble[hidden] {
+  display: none;
+}
+
+.s2-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  background: radial-gradient(ellipse at 10% 90%, transparent 20%, rgba(5, 3, 2, 0.6) 75%);
+}
+
+.s2-scene.is-hidden::after {
+  opacity: 1;
+}
+
+.s2-hidden-tag {
+  position: absolute;
+  left: 1%;
+  bottom: 31%;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #2d6a4f;
+  color: #fff;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  z-index: 2;
+}
+
+.s2-scene.is-hidden .s2-hidden-tag {
+  opacity: 1;
+}
+
+.s2-alert {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 6px 16px;
+  border-radius: 6px;
+  background: #c82e2e;
+  color: #fff;
+  font: 700 clamp(13px, 1.5cqw, 20px) Georgia, serif;
+  box-shadow: 0 3px 10px #000a;
+  pointer-events: none;
+}
+
+.s2-alert[hidden] {
+  display: none;
+}
+
+.s2-overlay {
+  position: absolute;
+  inset: 0 0 0 28%;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.s2-overlay[hidden] {
+  display: none;
+}
+
+.s2-rp-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.s2-rp-book {
+  position: relative;
+  width: 84%;
+  aspect-ratio: 1280 / 987;
+  container-type: inline-size;
+  pointer-events: auto;
+  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.72));
+}
+
+.s2-book-page {
+  position: absolute;
+  top: 7.5%;
+  height: 75%;
+  font-family: 'Bad Script', 'Segoe Print', cursive;
+  color: #2c190c;
+  mix-blend-mode: multiply;
+  opacity: 0.92;
+  text-shadow: 0 0 0.35px rgba(44, 25, 12, 0.3);
+  overflow: hidden;
+}
+
+.s2-book-page.is-left {
+  left: 8.5%;
+  width: 38.5%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.2cqw;
+}
+
+.s2-book-page.is-right {
+  left: 52.5%;
+  width: 39%;
+}
+
+.s2-bookmark-guard {
+  float: left;
+  width: 31%;
+  height: 35%;
+  margin: 0 3.5% 2% 0;
+}
+
+.s2-recipe h3 {
+  margin: 0 0 1cqw;
+  font-size: 3.1cqw;
+  line-height: 1.1;
+  font-weight: 400;
+  color: #4a210f;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.35cqw;
+}
+
+.s2-recipe ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 2.35cqw;
+  line-height: 1.38;
+}
+
+.s2-recipe li {
+  margin-bottom: 0.6cqw;
+}
+
+.s2-recipe b {
+  font-weight: 700;
+  color: #3d1c0c;
+}
+
+.s2-ink-rule {
+  border: 0;
+  border-top: 1px solid rgba(74, 33, 15, 0.28);
+  margin: 0.4cqw 8%;
+}
+
+.s2-book-margin {
+  clear: both;
+  margin: 3.2cqw 0 0;
+  padding-top: 1.4cqw;
+  border-top: 1px dashed rgba(145, 22, 22, 0.42);
+  color: #8f1616;
+  font-size: 2.35cqw;
+  line-height: 1.28;
+  transform: rotate(-1.8deg);
+}
+
+.s2-rp-sheet {
+  position: relative;
+  width: 44%;
+  aspect-ratio: 740 / 1080;
+  container-type: inline-size;
+  pointer-events: auto;
+  transform: rotate(-0.8deg);
+  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.72));
+}
+
+.s2-sheet-ink {
+  position: absolute;
+  inset: 11% 11% 10% 12%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6cqw;
+  font-family: 'Bad Script', 'Segoe Print', cursive;
+  color: #2b180c;
+  mix-blend-mode: multiply;
+  opacity: 0.92;
+}
+
+.s2-sheet-ink h3 {
+  margin: 0;
+  font-size: 9.2cqw;
+  line-height: 1.1;
+  font-weight: 400;
+  text-align: center;
+  color: #4a210f;
+  text-decoration: underline;
+  text-underline-offset: 1.2cqw;
+}
+
+.s2-sheet-ink ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5.5cqw;
+}
+
+.s2-sheet-ink li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2cqw;
+  font-size: 6.6cqw;
+  line-height: 1.2;
+  border-bottom: 1px dotted rgba(60, 32, 14, 0.3);
+  padding-bottom: 1.4cqw;
+}
+
+.s2-unit-name {
+  font-weight: 700;
+}
+
+.s2-sheet-ink p {
+  margin: 0;
+  font-size: 6.4cqw;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.s2-rp-chest {
+  position: relative;
+  width: 72%;
+  aspect-ratio: 1080 / 849;
+  container-type: inline-size;
+  pointer-events: auto;
+  filter: drop-shadow(0 18px 32px rgba(0, 0, 0, 0.78));
+}
+
+.s2-padlock-wheel {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  cursor: ns-resize;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    180deg,
+    #1c1d22 0%,
+    #8c8475 18%,
+    #dfd4ba 46%,
+    #c7bba0 66%,
+    #635d52 86%,
+    #191a1f 100%
+  );
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.75), inset 0 -2px 4px rgba(0, 0, 0, 0.75);
+  transition: filter 120ms ease;
+}
+
+.s2-padlock-wheel:hover,
+.s2-padlock-wheel:focus-visible {
+  filter: drop-shadow(0 0 5px #f4b942) brightness(1.12);
+  outline: none;
+}
+
+.s2-wheel-digit {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: 4.1cqw;
+  line-height: 1;
+  color: #1f160d;
+  text-shadow: 0 1px 0 rgba(255, 248, 225, 0.55);
+  pointer-events: none;
+  user-select: none;
+}
+
+.s2-padlock-shackle {
+  position: absolute;
+  left: 41%;
+  top: 43%;
+  width: 18%;
+  height: 19%;
+  padding: 0;
+  border: 0;
+  border-radius: 50% 50% 6px 6px;
+  background: transparent;
+  cursor: pointer;
+  transition: box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.s2-padlock-shackle:hover,
+.s2-padlock-shackle:focus-visible {
+  background: rgba(244, 185, 66, 0.14);
+  box-shadow: 0 0 14px rgba(244, 185, 66, 0.75), inset 0 0 10px rgba(244, 185, 66, 0.45);
+  outline: none;
+}
+
+.s2-out {
+  flex-direction: column;
+  gap: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.s2-out[hidden] {
+  display: none;
+}
+
+.s2-door:not(.s1-hot) {
+  pointer-events: none;
+}
+
+.s2-chef-hit:not(.s1-hot) {
+  pointer-events: none;
+}
+
+.s2-chef-hit.s1-hot:hover + .s2-chef,
+.s2-chef-hit.s1-hot:focus-visible + .s2-chef {
+  filter: drop-shadow(0 0 6px #f4b942) brightness(1.1);
+}
+
+.s2-chest-open {
+  position: absolute;
+  inset: 1.5% 0 -1.5% 0;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.s2-chest-open[hidden] {
+  display: none;
+}
+
+.s2-chest-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+}
+
+.s2-chest-layer.is-inside { z-index: 1; }
+.s2-chest-loot { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.s2-chest-layer.is-front { z-index: 3; }
+.s2-chest-layer.is-top { z-index: 4; }
+
+.s2-loot-item {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: filter 120ms ease;
+}
+
+.s2-loot-item[hidden] {
+  display: none;
+}
+
+.s2-loot-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.s2-loot-item:hover,
+.s2-loot-item:focus-visible {
+  filter: drop-shadow(0 0 6px #f4b942) brightness(1.14);
+  outline: none;
+}
+
+.s2-loot-item.is-registre-reserve {
+  left: 86.2%;
+  top: 58.6%;
+  width: 4.1%;
+  aspect-ratio: 512 / 496;
+  rotate: -12deg;
+}
+
+.s2-loot-item.is-plan-table {
+  left: 89.5%;
+  top: 59%;
+  width: 4.2%;
+  aspect-ratio: 512 / 486;
+  rotate: 12deg;
+}
+
+.s2-jester,
+.s2-jester-run {
+  pointer-events: none;
+}
+
+.s2-jester img,
+.s2-jester-run img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transform-origin: 50% 100%;
+}
+
+.s2-jester img {
+  animation: s2-jester-breathe 1.8s ease-in-out infinite alternate;
+}
+
+.s2-jester-run {
+  z-index: 5;
+}
+
+.s2-jester-run[hidden] {
+  display: none;
+}
+
+@keyframes s2-jester-breathe {
+  to {
+    transform: translateY(1.5%) scaleY(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s2-scene::after,
+  .s2-hidden-tag,
+  .s2-padlock-wheel,
+  .s2-padlock-shackle {
+    transition: none;
+  }
+
+  .s2-jester img {
+    animation: none;
+  }
+}

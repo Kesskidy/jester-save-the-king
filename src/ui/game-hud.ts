@@ -1,11 +1,12 @@
 import { animate, type JSAnimation } from 'animejs';
 import { asset, ensureGameFonts } from '../engine/assets';
 import { audioSettings, effectiveAudioVolume, type AudioSettingsStore } from '../engine/audio-settings';
+import { computeNextHint, HINT_COSTS } from '../engine/hints';
 import { motionDuration, prefersReducedMotion } from '../engine/motion';
 import { notebookNotes, type NotebookNotesStore } from '../engine/notebook-notes';
 import type { PouchEntryId } from '../engine/pouch';
 import type { GameStore } from '../engine/state';
-import type { ItemId } from '../engine/types';
+import type { HudMode, ItemId, RoomHudHooks, ToastTone } from '../engine/types';
 import {
   applyTimerPenalty,
   clampRemainingSeconds,
@@ -26,6 +27,16 @@ export const CANDLE_LAYER_SRCS = {
   flame: asset('common/common_ui_bougie-flamme.webp'),
 } as const;
 
+const RAT_ICON_SVG = `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <circle cx="19" cy="18" r="10" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="3"/>
+  <circle cx="45" cy="18" r="10" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="3"/>
+  <path d="M16 32c0-10 7-17 16-17s16 7 16 17c0 11-9 21-16 21s-16-10-16-21Z" fill="currentColor" opacity="0.18" stroke="currentColor" stroke-width="3"/>
+  <circle cx="25" cy="31" r="2.6" fill="currentColor"/>
+  <circle cx="39" cy="31" r="2.6" fill="currentColor"/>
+  <ellipse cx="32" cy="41" rx="4" ry="3" fill="currentColor"/>
+  <path d="M11 39h10M12 44h9M43 39h10M43 44h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+</svg>`;
+
 export interface GameHudOptions {
   store: GameStore;
   audioStore?: AudioSettingsStore;
@@ -38,9 +49,12 @@ export interface GameHudOptions {
   startPaused?: boolean;
   /** Masque la bougie si la salle ne l'utilise pas */
   showCandle?: boolean;
+  /** Affiche le bouton « Indice du rat » dans le dock (défaut : true) */
+  showHint?: boolean;
   /** Bloque temporairement l'ouverture du sac ou du carnet (ex. mini-jeu actif) */
   canOpenOverlays?: () => boolean;
   onBeforeOpenOverlay?: () => void;
+  onOverlayChange?: (open: boolean) => void;
   onCraft?: (a: ItemId, b: ItemId, result: ItemId) => void;
   onInspect?: (id: PouchEntryId) => void;
   onTimerExpire?: () => void;
@@ -48,10 +62,19 @@ export interface GameHudOptions {
 
 export interface GameHudHandle {
   readonly pouch: PouchHudHandle;
-  /** Conteneur flex bas-gauche (Bourse → Carnet → Outils contextuels de salle sans chevauchement) */
+  /** Conteneur flex bas-gauche (Bourse → Carnet → Rat → Outils contextuels de salle sans chevauchement) */
   readonly dockLeft: HTMLElement;
-  /** Insère un outil contextuel de salle (ex. roue de déchiffrement S4) à droite du carnet dans le dock bas-gauche */
+  /** Insère un outil contextuel de salle (ex. roue de déchiffrement S4) dans le dock */
   attachDockTool(el: HTMLElement): void;
+  detachDockTool(el: HTMLElement): void;
+  clearDockTools(): void;
+  setMode(mode: HudMode): void;
+  setRoomHooks(hooks: RoomHudHooks): void;
+  isAnyOverlayOpen(): boolean;
+  notify(msg: string, tone?: ToastTone, durationMs?: number): void;
+  clearToast(): void;
+  openHint(): void;
+  closeHint(): void;
   openNotebook(): void;
   closeNotebook(): void;
   toggleNotebook(): void;
@@ -70,9 +93,10 @@ export interface GameHudHandle {
 
 /**
  * Monte le HUD complet et harmonisé dans une scène 16:9 :
- * - Bas-gauche : Bourse d'inventaire + Carnet libre du joueur (zoomé en haut, page physique scrollable, clic dehors pour quitter)
+ * - Bas-gauche (ou haut-gauche en S2) : Bourse + Carnet libre + Indice du rat + Outils contextuels
+ * - Haut-centre : Toast discret (retours narratifs & équivalents visuels d'indices sonores)
  * - Haut-droite : Son On/Off (icônes pierre/or) + slider volume au survol/focus
- * - Côté droit : Chrono bougie verticale à 4 calques qui fond + indicateur numérique MM:SS
+ * - Bas-droite : Chrono bougie verticale à 4 calques qui fond + indicateur numérique MM:SS
  */
 export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): GameHudHandle {
   ensureGameFonts();
@@ -89,8 +113,23 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   let lastTickMs = performance.now();
   let anims: JSAnimation[] = [];
   let cleanups: Array<() => void> = [];
+  const dockTools = new Set<HTMLElement>();
 
-  // --- Dock bas-gauche ordonné : [Bourse] [Carnet] [Outils contextuels de salle] ---
+  let roomHooks: RoomHudHooks = {
+    canOpenOverlays: options.canOpenOverlays,
+    onBeforeOpenOverlay: options.onBeforeOpenOverlay,
+    onOverlayChange: options.onOverlayChange,
+    onCraft: options.onCraft,
+    onInspect: options.onInspect,
+  };
+
+  function syncOverlayAttribute(): void {
+    const open = pouch.isOpen() || !notebookModal.hidden || !hintBubbleWrap.hidden;
+    sceneEl.dataset.overlayOpen = open ? 'true' : 'false';
+    roomHooks.onOverlayChange?.(open);
+  }
+
+  // --- Dock bas-gauche ordonné : [Bourse] [Carnet] [Rat] [Outils contextuels de salle] ---
   const dockLeftEl = document.createElement('div');
   dockLeftEl.className = 'hud-dock-left';
   dockLeftEl.setAttribute('data-slot', 'hud-dock-left');
@@ -100,13 +139,15 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   const pouch = mountPouchHud(sceneEl, {
     store: options.store,
     buttonParent: dockLeftEl,
-    canOpen: options.canOpenOverlays,
+    canOpen: () => (roomHooks.canOpenOverlays ? roomHooks.canOpenOverlays() : true),
     onBeforeOpen: () => {
       closeNotebook();
-      options.onBeforeOpenOverlay?.();
+      closeHint();
+      roomHooks.onBeforeOpenOverlay?.();
     },
-    onCraft: options.onCraft,
-    onInspect: options.onInspect,
+    onOpenChange: () => syncOverlayAttribute(),
+    onCraft: (a, b, result) => roomHooks.onCraft?.(a, b, result),
+    onInspect: (id) => roomHooks.onInspect?.(id),
   });
 
   // --- 2. Carnet libre du joueur (dans le dock bas-gauche, juste après la bourse) ---
@@ -157,7 +198,6 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
 
   const nbBadge = notebookBtn.querySelector<HTMLElement>('[data-slot="nb-badge"]')!;
   const nbViewport = notebookModal.querySelector<HTMLElement>('[data-slot="nb-viewport"]')!;
-  const nbPage = notebookModal.querySelector<HTMLElement>('[data-slot="nb-page"]')!;
   const nbEditorWrap = notebookModal.querySelector<HTMLElement>('[data-slot="nb-editor-wrap"]')!;
   const nbTextarea = notebookModal.querySelector<HTMLTextAreaElement>('[data-slot="nb-textarea"]')!;
   const nbMirror = notebookModal.querySelector<HTMLElement>('[data-slot="nb-mirror"]')!;
@@ -178,7 +218,6 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     nbClearBtn.classList.remove('is-confirm');
   }
 
-  /** Mesure la hauteur Y du curseur dans la feuille physique et fait monter l'asset du carnet au fil des lignes. */
   function scrollSheetToCaret(smooth = true): void {
     if (notebookModal.hidden) return;
     const caretIdx = nbTextarea.selectionStart ?? nbTextarea.value.length;
@@ -222,15 +261,16 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
 
   function openNotebook(): void {
     if (destroyed || !notebookModal.hidden) return;
-    if (options.canOpenOverlays && !options.canOpenOverlays()) return;
+    if (roomHooks.canOpenOverlays && !roomHooks.canOpenOverlays()) return;
     pouch.close();
-    options.onBeforeOpenOverlay?.();
+    closeHint();
+    roomHooks.onBeforeOpenOverlay?.();
     resetClearConfirm();
     syncNotesUI();
     nbSaved.classList.remove('is-full');
     nbSaved.textContent = 'Enregistré';
     notebookModal.hidden = false;
-    // Toujours démarrer bien zoomé en haut du carnet
+    syncOverlayAttribute();
     nbViewport.scrollTop = 0;
     if (!prefersReducedMotion()) {
       const a = animate(nbViewport, {
@@ -249,6 +289,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     const restoreFocus = notebookModal.contains(document.activeElement);
     resetClearConfirm();
     notebookModal.hidden = true;
+    syncOverlayAttribute();
     if (restoreFocus && !notebookBtn.hidden) {
       notebookBtn.focus();
     }
@@ -270,7 +311,6 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   };
   const onNbInput = (): void => {
     resetClearConfirm();
-    // Empêche d'écrire au-delà du bas physique de la page du carnet
     if (nbTextarea.clientHeight > 0 && nbTextarea.scrollHeight > nbTextarea.clientHeight + 2) {
       const diff = Math.max(0, nbTextarea.value.length - lastValidText.length);
       const restorePos = Math.max(0, (nbTextarea.selectionStart ?? lastValidText.length) - diff);
@@ -334,7 +374,172 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     () => nbClearBtn.removeEventListener('click', onNbClear),
     unsubNotes,
   );
-  void nbPage;
+
+  // --- 2b. Bouton Indice du rat (dans le dock, après le carnet) + bulle ---
+  const hintBtn = document.createElement('button');
+  hintBtn.type = 'button';
+  hintBtn.className = 'hint-hud-btn';
+  hintBtn.hidden = options.showHint === false;
+  hintBtn.setAttribute('aria-label', 'Demander un indice au rat');
+  hintBtn.title = 'Indice du rat (palier 1 gratuit)';
+  hintBtn.innerHTML = `${RAT_ICON_SVG}<span class="hint-hud-tier" data-slot="hint-tier">?</span>`;
+  dockLeftEl.appendChild(hintBtn);
+
+  const hintBubbleWrap = document.createElement('div');
+  hintBubbleWrap.className = 'hint-bubble-wrap';
+  hintBubbleWrap.hidden = true;
+  hintBubbleWrap.setAttribute('role', 'status');
+  hintBubbleWrap.setAttribute('aria-live', 'polite');
+  sceneEl.appendChild(hintBubbleWrap);
+
+  const hintTierBadge = hintBtn.querySelector<HTMLElement>('[data-slot="hint-tier"]')!;
+
+  function getActiveHintKey(): string {
+    return roomHooks.getHintKey?.() ?? options.store.get().currentRoom;
+  }
+
+  function syncHintBadge(): void {
+    const key = getActiveHintKey();
+    const count = options.store.get().hintTiers[key] ?? 0;
+    hintTierBadge.textContent = count > 0 ? `${Math.min(3, count)}/3` : '?';
+    const nextCost = HINT_COSTS[count];
+    hintBtn.title =
+      count >= 3
+        ? 'Relire le dernier indice du rat (gratuit)'
+        : nextCost && nextCost > 0
+          ? `Indice du rat ${count + 1}/3 (−${nextCost} s)`
+          : 'Indice du rat 1/3 (gratuit)';
+  }
+
+  function closeHint(): void {
+    if (hintBubbleWrap.hidden) return;
+    hintBubbleWrap.hidden = true;
+    hintBubbleWrap.innerHTML = '';
+    syncOverlayAttribute();
+  }
+
+  function renderHintBubble(key: string, tier: number, text: string, costSec: number): void {
+    const nextCount = options.store.get().hintTiers[key] ?? 0;
+    const hasMore = nextCount < 3;
+    const nextCost = HINT_COSTS[nextCount] ?? 0;
+    const costLabel = costSec > 0 ? `−${costSec} s` : 'gratuit';
+
+    hintBubbleWrap.innerHTML = `
+      <div class="ui-bubble has-tail-bl">
+        <p class="ui-bubble-speaker">Le rat compagnon · Indice ${tier + 1}/3 (${costLabel})</p>
+        <p class="ui-bubble-text">${text}</p>
+        <div class="hint-bubble-actions">
+          <span class="hint-bubble-meta">${hasMore ? `Suivant : ${nextCost > 0 ? `−${nextCost} s` : 'gratuit'}` : 'Dernier palier atteint'}</span>
+          <div style="display:flex;gap:6px;">
+            ${hasMore ? `<button type="button" class="ui-choice-btn is-accent" data-action="hint-more">Indice suivant</button>` : ''}
+            <button type="button" class="ui-choice-btn" data-action="hint-close">Compris</button>
+          </div>
+        </div>
+      </div>
+    `;
+    hintBubbleWrap.hidden = false;
+    syncOverlayAttribute();
+    if (!prefersReducedMotion()) {
+      anims.push(animate(hintBubbleWrap, { opacity: [0, 1], y: [6, 0], duration: 180, ease: 'outQuad' }));
+    }
+  }
+
+  function revealHintStep(): void {
+    const key = getActiveHintKey();
+    const currentCount = options.store.get().hintTiers[key] ?? 0;
+    const res = computeNextHint(key, currentCount);
+
+    if (res.nextStoredCount > currentCount) {
+      if (res.costSec > 0) {
+        applyPenaltyInternal(res.costSec);
+        options.store.set({ remainingSec: Math.round(remainingSec) });
+      }
+      options.store.recordHint(res.key, res.nextStoredCount, res.isNewPaid);
+    }
+    syncHintBadge();
+    renderHintBubble(res.key, res.tier, res.text, res.costSec);
+  }
+
+  function openHint(): void {
+    if (destroyed) return;
+    if (!hintBubbleWrap.hidden) {
+      closeHint();
+      return;
+    }
+    const key = getActiveHintKey();
+    const currentCount = options.store.get().hintTiers[key] ?? 0;
+    if (currentCount === 0) {
+      // Palier 1 toujours gratuit : affichage direct
+      revealHintStep();
+      return;
+    }
+    // Sinon on réaffiche d'abord le dernier palier déjà débloqué sans repayer, avec bouton « Indice suivant »
+    const lastRevealed = computeNextHint(key, currentCount - 1);
+    renderHintBubble(lastRevealed.key, lastRevealed.tier, lastRevealed.text, 0);
+  }
+
+  const onHintBtnClick = (e: MouseEvent): void => {
+    e.stopPropagation();
+    openHint();
+  };
+  const onHintBubbleClick = (e: MouseEvent): void => {
+    e.stopPropagation();
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+    if (!btn) return;
+    if (btn.dataset.action === 'hint-more') revealHintStep();
+    else if (btn.dataset.action === 'hint-close') closeHint();
+  };
+
+  hintBtn.addEventListener('click', onHintBtnClick);
+  hintBubbleWrap.addEventListener('click', onHintBubbleClick);
+  const unsubStoreHint = options.store.subscribe(syncHintBadge);
+  syncHintBadge();
+
+  cleanups.push(
+    () => hintBtn.removeEventListener('click', onHintBtnClick),
+    () => hintBubbleWrap.removeEventListener('click', onHintBubbleClick),
+    unsubStoreHint,
+  );
+
+  // --- 2c. Toast discret centré en haut de la scène ---
+  const toastHost = document.createElement('div');
+  toastHost.className = 'ui-toast-host';
+  toastHost.hidden = true;
+  toastHost.setAttribute('aria-live', 'polite');
+  sceneEl.appendChild(toastHost);
+
+  let toastTimer = 0;
+
+  function clearToast(): void {
+    if (toastTimer) {
+      window.clearTimeout(toastTimer);
+      toastTimer = 0;
+    }
+    toastHost.hidden = true;
+    toastHost.innerHTML = '';
+  }
+
+  function notify(msg: string, tone: ToastTone = 'neutral', durationMs = 4600): void {
+    if (destroyed) return;
+    if (toastTimer) {
+      window.clearTimeout(toastTimer);
+      toastTimer = 0;
+    }
+    const toneClass = tone === 'ok' ? ' is-ok' : tone === 'err' ? ' is-err' : '';
+    toastHost.innerHTML = `<div class="ui-toast${toneClass}"></div>`;
+    toastHost.firstElementChild!.textContent = msg;
+    toastHost.hidden = false;
+    if (!prefersReducedMotion()) {
+      anims.push(animate(toastHost.firstElementChild!, { opacity: [0, 1], y: [-6, 0], duration: 180, ease: 'outQuad' }));
+    }
+    if (durationMs > 0) {
+      toastTimer = window.setTimeout(() => {
+        toastTimer = 0;
+        if (!destroyed) clearToast();
+      }, durationMs);
+    }
+  }
+  cleanups.push(clearToast);
 
   // --- 3. Contrôle Son On/Off + Slider Volume au hover (haut-droite) ---
   const audioWrap = document.createElement('div');
@@ -438,6 +643,9 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     if (audioWrap.classList.contains('is-open') && !audioWrap.contains(e.target as Node)) {
       closeAudioDrawerNow();
     }
+    if (!hintBubbleWrap.hidden && !hintBubbleWrap.contains(e.target as Node) && !hintBtn.contains(e.target as Node)) {
+      closeHint();
+    }
   };
 
   audioBtn.addEventListener('click', onAudioBtnClick);
@@ -466,7 +674,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     unsubAudio,
   );
 
-  // --- 4. Chrono Bougie verticale à calques (côté droit) + indicateur numérique ---
+  // --- 4. Chrono Bougie verticale à calques (bas-droite) + indicateur numérique ---
   const candleEl = document.createElement('aside');
   candleEl.className = 'candle-hud';
   candleEl.hidden = options.showCandle === false;
@@ -543,6 +751,23 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     }
   }
 
+  function applyPenaltyInternal(penaltySec: number): void {
+    remainingSec = applyTimerPenalty(remainingSec, penaltySec, totalSec);
+    renderCandle();
+    if (!prefersReducedMotion()) {
+      const a = animate(candleDigital, {
+        scale: [1, 1.24, 1],
+        duration: motionDuration(280),
+        ease: 'outBack',
+      });
+      anims.push(a);
+    }
+    if (remainingSec <= 0 && !expiredNotified) {
+      expiredNotified = true;
+      options.onTimerExpire?.();
+    }
+  }
+
   let resizeObserver: ResizeObserver | null = null;
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
@@ -552,11 +777,16 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     resizeObserver.observe(waxViewport);
   }
 
-  // Clavier Escape pour fermer le carnet libre
+  // Clavier Escape pour fermer le carnet libre ou la bulle d'indice
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !notebookModal.hidden) {
-      e.stopImmediatePropagation();
-      closeNotebook();
+    if (e.key === 'Escape') {
+      if (!notebookModal.hidden) {
+        e.stopImmediatePropagation();
+        closeNotebook();
+      } else if (!hintBubbleWrap.hidden) {
+        e.stopImmediatePropagation();
+        closeHint();
+      }
     }
   };
   window.addEventListener('keydown', onKeyDown, true);
@@ -581,13 +811,65 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   renderCandle();
   rafId = requestAnimationFrame(tick);
 
+  function setMode(mode: HudMode): void {
+    const showPlayUi = mode === 'playing';
+    const showAudio = mode !== 'hidden';
+    dockLeftEl.hidden = !showPlayUi;
+    pouch.setHidden(!showPlayUi);
+    notebookBtn.hidden = !showPlayUi;
+    hintBtn.hidden = !showPlayUi || options.showHint === false;
+    candleEl.hidden = !showPlayUi || options.showCandle === false;
+    audioWrap.hidden = !showAudio;
+    if (!showPlayUi) {
+      pouch.close();
+      closeNotebook();
+      closeHint();
+      clearToast();
+    } else {
+      lastCrownPx = -1;
+      renderCandle();
+    }
+  }
+
   return {
     pouch,
     dockLeft: dockLeftEl,
     attachDockTool(el: HTMLElement): void {
       el.classList.add('hud-dock-tool');
+      dockTools.add(el);
       dockLeftEl.appendChild(el);
     },
+    detachDockTool(el: HTMLElement): void {
+      dockTools.delete(el);
+      if (el.parentElement === dockLeftEl) el.remove();
+    },
+    clearDockTools(): void {
+      for (const el of dockTools) {
+        if (el.parentElement === dockLeftEl) el.remove();
+      }
+      dockTools.clear();
+    },
+    setMode,
+    setRoomHooks(nextHooks: RoomHudHooks): void {
+      roomHooks = { ...nextHooks };
+      pouch.setHooks({
+        canOpen: () => (roomHooks.canOpenOverlays ? roomHooks.canOpenOverlays() : true),
+        onBeforeOpen: () => {
+          closeNotebook();
+          closeHint();
+          roomHooks.onBeforeOpenOverlay?.();
+        },
+        onOpenChange: () => syncOverlayAttribute(),
+        onCraft: (a, b, result) => roomHooks.onCraft?.(a, b, result),
+        onInspect: (id) => roomHooks.onInspect?.(id),
+      });
+      syncHintBadge();
+    },
+    isAnyOverlayOpen: () => pouch.isOpen() || !notebookModal.hidden || !hintBubbleWrap.hidden,
+    notify,
+    clearToast,
+    openHint,
+    closeHint,
     openNotebook,
     closeNotebook,
     toggleNotebook,
@@ -599,22 +881,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       lastCrownPx = -1;
       renderCandle();
     },
-    applyPenalty(penaltySec: number): void {
-      remainingSec = applyTimerPenalty(remainingSec, penaltySec, totalSec);
-      renderCandle();
-      if (!prefersReducedMotion()) {
-        const a = animate(candleDigital, {
-          scale: [1, 1.24, 1],
-          duration: motionDuration(280),
-          ease: 'outBack',
-        });
-        anims.push(a);
-      }
-      if (remainingSec <= 0 && !expiredNotified) {
-        expiredNotified = true;
-        options.onTimerExpire?.();
-      }
-    },
+    applyPenalty: applyPenaltyInternal,
     pauseTimer(): void {
       paused = true;
     },
@@ -627,11 +894,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       timeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
     },
     setHidden(hidden: boolean): void {
-      dockLeftEl.hidden = hidden;
-      pouch.setHidden(hidden);
-      notebookBtn.hidden = hidden;
-      audioWrap.hidden = hidden;
-      candleEl.hidden = hidden || options.showCandle === false;
+      setMode(hidden ? 'hidden' : 'playing');
     },
     destroy(): void {
       destroyed = true;
@@ -643,9 +906,13 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       anims = [];
       for (const fn of cleanups) fn();
       cleanups = [];
+      dockTools.clear();
       notebookBtn.remove();
+      hintBtn.remove();
       dockLeftEl.remove();
       notebookModal.remove();
+      hintBubbleWrap.remove();
+      toastHost.remove();
       audioWrap.remove();
       candleEl.remove();
     },

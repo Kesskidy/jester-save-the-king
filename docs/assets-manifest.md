@@ -32,6 +32,10 @@
 - Police médiévale/parchemin (`.woff2`) — titres et documents
 - Police sans-serif / serif très lisible (`.woff2`) — UI et textes longs
 
+### Vidéos & cinématiques
+- ✅ `common_video_intro.webm` — Cinématique d'introduction (après l'écran d'accueil, avant la salle 1)
+- ✅ `common_video_generique.webm` — Générique de fin (accessible après la victoire en salle 7)
+
 ### Audio commun
 - `common_music_theme.webm` / `.mp3` — Ambiance château (boucle douce)
 - `common_sfx_cloche.webm` / `.mp3` — Cloche du banquet (temps écoulé avant salle 7)

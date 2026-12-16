@@ -1,0 +1,280 @@
+/* ============================================================================
+ * SALLE 6 — Cabinet du Chambellan (décret, trébuchet, coffret, sortie)
+ * ============================================================================ */
+
+.s6-passage {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 50% 50% 0 0 / 22% 22% 0 0;
+  clip-path: inset(0 1.5% 0 0);
+}
+
+.s6-chamberlain {
+  position: absolute;
+  bottom: 2%;
+  left: 25%;
+  height: 70%;
+  aspect-ratio: 940 / 1960;
+  opacity: 0;
+  transform-origin: 50% 100%;
+}
+
+.s6-ch-view { position: absolute; top: 0; left: 0; height: 100%; }
+.s6-ch-back { width: 100%; }
+.s6-ch-side { height: 101.02%; aspect-ratio: 780 / 1980; left: 50%; translate: -61.5% 0; opacity: 0; }
+.s6-chamberlain img { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 100%; }
+.s6-ch-leg { position: absolute; inset: 0; transform-origin: 58.33% 65.25%; }
+.s6-ch-leg.is-back { filter: brightness(0.75); }
+.s6-chamberlain .s6-ch-shin { transform-origin: 58.33% 79.29%; }
+.s6-ch-leg-l { clip-path: inset(90.41% 49.15% 0 23.4%); }
+.s6-ch-leg-r { clip-path: inset(90.41% 25.53% 0 50.85%); }
+.s6-ch-body { clip-path: polygon(0 0, 100% 0, 100% 100%, 74.47% 100%, 74.47% 90.41%, 23.4% 90.41%, 23.4% 100%, 0 100%); }
+
+.s6-exit-hit { border-radius: 50% 50% 0 0 / 22% 22% 0 0; }
+.s6-exit-hit.s1-hot:hover,
+.s6-exit-hit.s1-hot:focus-visible { box-shadow: inset 0 0 40px 8px #f4b94299; }
+
+.s6-doc {
+  max-width: 520px;
+  padding: 24px 30px;
+  background: #f0e0b8;
+  color: #2a1a0e;
+  font: 18px / 1.5 Georgia, serif;
+  text-align: left;
+  border-radius: 4px;
+}
+
+.s6-bench {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 12px;
+}
+
+.s6-trebuchet,
+.s6-coffer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #1c120b;
+  border: 1px solid #5a3a22;
+}
+
+.s6-scale { position: relative; flex: none; width: 400px; height: 265px; }
+.s6-socle { position: absolute; left: 131px; top: 46px; width: 139px; pointer-events: none; }
+.s6-beam { position: absolute; left: 82px; top: 14.4px; width: 238px; transform-origin: 117.8px 47.6px; pointer-events: none; }
+.s6-pan { position: absolute; top: 72.3px; width: 82px; height: 112.4px; cursor: pointer; border-radius: 6px; }
+.s6-pan.is-left { left: 52.3px; }
+.s6-pan.is-right { left: 265.8px; }
+.s6-pan-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.s6-pan.is-drop-hover,
+.s6-slot.is-drop-hover,
+.s6-bench-desk.is-drop-hover { outline: 3px solid #38b000 !important; }
+.s6-pan:focus-visible,
+.s6-slot:focus-visible,
+.s6-bench-desk:focus-visible { outline: 3px solid #f4b942; }
+.s6-pan-coins { position: absolute; z-index: 1; left: 4%; right: 4%; bottom: 21%; display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 1px; }
+.s6-pan .s6-gold { width: 26px; height: 26px; font-size: 9px; border-width: 1px; }
+.s6-tally { position: absolute; left: 200px; top: 243px; transform: translateX(-50%); display: flex; gap: 5px; padding: 3px 7px; border-radius: 6px; background: #000a; }
+.s6-tally i { width: 9px; height: 9px; border-radius: 50%; background: #3a2a10; box-shadow: inset 0 1px 2px #000; }
+.s6-tally i.is-on { background: radial-gradient(circle at 40% 35%, #fff3c4, #f4b942 60%, #c47a12); box-shadow: 0 0 6px #f4b942; }
+.s6-scale-caption { min-height: 20px; margin: 0; font-size: 14px !important; color: #f4d58d; }
+.s6-scale-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.s6-scale-btns .lab-btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+.s6-coffer-art { width: min(170px, 70%); }
+.s6-slots { display: flex; gap: 10px; }
+
+.s6-slot {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 60%, #2a1a08 0 52%, #120a03 70%);
+  box-shadow: inset 0 4px 7px #000d, inset 0 -1px 2px #f4d58d55, 0 0 0 3px #8a6a1c, 0 0 0 4px #3a2808;
+}
+
+.s6-slot::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; border: 1px dashed #c9962c66; pointer-events: none; }
+.s6-slot:has(.s6-gold)::before { display: none; }
+
+.s6-coffer.is-dial .s6-slots { display: none; }
+.s6-coffer.is-dial .s6-coffer-art { width: min(110px, 45%); }
+.s6-dial-zone { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.s6-dial-zone:empty { display: none; }
+
+.s6-code-plate {
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: 3px;
+  border: 2px solid #5c4306;
+  background: linear-gradient(#f0c95a, #b8902e 60%, #8a6a1c);
+  color: #3a2406;
+  font: 700 18px Georgia, serif;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 0 #fff6;
+  box-shadow: 0 2px 4px #0009;
+}
+
+.s6-dial-box { position: relative; width: 118px; height: 118px; }
+.s6-dial {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  background: radial-gradient(circle, #6b4a12 0 28%, #d9ad48 30%, #b8902e 62%, #7a5a12 66%, #d9ad48 69%, #8a6a1c 100%);
+  box-shadow: 0 3px 8px #000c, inset 0 0 0 2px #3a2808;
+}
+.s6-dial:active { cursor: grabbing; }
+.s6-dial:focus-visible { outline: 3px solid #f4b942; outline-offset: 3px; }
+.s6-dial span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  margin: -8px 0 0 -8px;
+  text-align: center;
+  color: #2a1a06;
+  font: 700 13px / 16px Georgia, serif;
+  transform: rotate(var(--a)) translateY(-46px);
+  pointer-events: none;
+}
+.s6-dial-marker {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: -9px;
+  margin-left: -7px;
+  border: 7px solid transparent;
+  border-top: 10px solid #f6e7c4;
+  filter: drop-shadow(0 1px 1px #000);
+  pointer-events: none;
+}
+.s6-dial-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid #3a2808;
+  background: radial-gradient(circle at 40% 35%, #fff1a8, #c9962c 55%, #7a5a12);
+  box-shadow: 0 2px 4px #000a;
+}
+.s6-dial-knob:focus-visible { outline: 3px solid #8ce99a; }
+.s6-dial-entered { display: flex; gap: 6px; }
+.s6-dial-entered i { width: 10px; height: 10px; border-radius: 50%; background: #1a1008; box-shadow: inset 0 1px 2px #000; }
+.s6-dial-entered i.is-on { background: radial-gradient(circle, #fffbe0, #f4b942 60%, #e0701a); box-shadow: 0 0 6px #f4b942cc; }
+
+.s6-bench-desk {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(8deg, #6b4423 0 14px, #5f3b1e 14px 28px);
+  cursor: pointer;
+}
+
+.s6-home { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 2px 6px #0007; }
+
+.s6-gold {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid #7a5a12;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  background: radial-gradient(circle at 35% 30%, #fff1a8, #e2b84a 45%, #a87a14 90%);
+  filter: hue-rotate(var(--patina, 0deg));
+  color: #4a3208;
+  font: 700 12px Georgia, serif;
+  box-shadow: 0 2px 3px #0009, inset 0 0 0 3px #f4d58d66;
+}
+
+.s6-gold:focus-visible { outline: 3px solid #8ce99a; }
+.s6-gold.is-selected { outline: 3px solid #f4b942; outline-offset: 2px; }
+.s6-gold.is-dragging { opacity: 0.35; }
+
+.s6-chest-open { position: relative; width: min(260px, 38dvh); aspect-ratio: 600 / 670; }
+.s6-chest-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.s6-chest-layer,
+[data-hot="coffret"].is-open img { transform: scaleX(-1); }
+.s6-loot { position: absolute; filter: drop-shadow(0 3px 4px #0008); }
+.s6-loot.is-seal { left: 20%; top: 38%; width: 20%; rotate: -8deg; }
+.s6-loot.is-vial { left: 42%; top: 33%; width: 16%; }
+.s6-loot.is-order { left: 62%; top: 34%; width: 22%; rotate: 7deg; }
+.s6-loot-list { margin: 0; padding-left: 20px; text-align: left; font: 15px / 1.5 Georgia, serif; }
+.s1-hot.is-open img { position: absolute; inset: 0; }
+
+.s6-bench-panel {
+  position: relative;
+  gap: 6px;
+  padding: 8px 14px 12px;
+  background-color: #140b06;
+  background-size: cover;
+  background-position: center;
+  border: 3px solid #c9962c;
+  outline: 1px solid #5c4306;
+  outline-offset: -9px;
+  box-shadow: 0 10px 30px #000c, inset 0 0 40px #000a;
+}
+
+.s6-bench-panel::before,
+.s6-bench-panel::after { content: ''; position: absolute; width: 22px; height: 22px; border: 3px solid #e2b84a; pointer-events: none; }
+.s6-bench-panel::before { top: 4px; left: 4px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
+.s6-bench-panel::after { bottom: 4px; right: 4px; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
+.s6-frieze { flex: none; width: min(420px, 55%); height: auto; border-radius: 2px; box-shadow: 0 2px 4px #0008; }
+.s6-bench-panel .s6-trebuchet,
+.s6-bench-panel .s6-coffer { position: relative; padding-top: 30px; border: 2px solid #8a6a1c; border-radius: 6px; background-color: #1a0a0c; background-size: cover; background-position: center; box-shadow: inset 0 0 30px #000; }
+.s6-bench-panel .s6-coffer { background: radial-gradient(ellipse at 50% 40%, #7a1a22, #3a0a0e 70%, #1f0507); }
+.s6-plaque {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 2px 12px;
+  white-space: nowrap;
+  background: linear-gradient(#f4d58d, #c9962c 55%, #8a6a1c);
+  color: #2a1a0e;
+  border: 1px solid #5c4306;
+  border-radius: 3px;
+  font: 700 12px / 1.4 Georgia, serif;
+  font-variant: small-caps;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 0 #fff6;
+  box-shadow: 0 2px 3px #0008;
+}
+.s6-bench-panel .lab-btn { background: linear-gradient(#f4d58d, #c9962c 60%, #9a7420); color: #2a1a0e; border: 1px solid #5c4306; border-radius: 4px; font: 700 13px Georgia, serif; text-shadow: 0 1px 0 #fff6; box-shadow: inset 0 1px 0 #fff8, 0 2px 0 #3a2410; }
+.s6-bench-panel .lab-btn:hover:not([disabled]) { filter: brightness(1.08); }
+.s6-bench-panel .lab-btn:active:not([disabled]) { transform: translateY(1px); box-shadow: inset 0 1px 0 #fff8, 0 1px 0 #3a2410; }
+.s6-bench-panel .lab-btn.is-primary { background: radial-gradient(circle at 40% 35%, #c8343a, #8c141b 70%, #5c0a10); color: #f6e7c4; border-color: #3d0508; text-shadow: 0 1px 0 #0008; }
+.s6-bench-panel .lab-btn[disabled] { filter: grayscale(0.8) brightness(0.7); opacity: 1; }
+.s6-bench-panel .s1-close { position: absolute; top: 10px; right: 12px; width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; z-index: 2; }
+.s6-bench-panel .s6-scale-caption { padding: 2px 14px; border-radius: 2px; background: #efe0b9; color: #2a1a0e; font: italic 14px / 1.4 Georgia, serif; box-shadow: 0 2px 4px #0008; }
+.s6-bench-panel .s6-scale-caption:empty { visibility: hidden; }
+.s6-bench-panel .s6-tally { background: linear-gradient(#4a2e16, #2a190c); border: 1px solid #8a6a1c; gap: 6px; padding: 3px 8px; }
+.s6-bench-panel .s6-tally i { width: 8px; height: 12px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: #1a1008; box-shadow: none; }
+.s6-bench-panel .s6-tally i.is-on { background: radial-gradient(ellipse at 50% 72%, #fffbe0, #f4b942 50%, #e0701a); box-shadow: 0 0 8px 1px #f4b942cc; }
+.s6-bench-panel .s6-slots { padding: 8px 12px; border-radius: 10px; border: 2px solid #5c4306; background: linear-gradient(#f0c95a, #b8902e 60%, #8a6a1c); box-shadow: 0 2px 4px #0009, inset 0 1px 0 #fff6; }
+.s6-bench-panel .s6-bench-desk { background-size: cover; background-position: center; border: 2px solid #3a2410; box-shadow: inset 0 3px 10px #0008; }
+.s6-bench-panel .s6-home { background: radial-gradient(circle, #2a170b88 55%, #0000 72%); box-shadow: inset 0 3px 6px #000a, 0 1px 0 #ffffff22; }

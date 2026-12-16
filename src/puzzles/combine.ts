@@ -2,6 +2,7 @@
 import type { ItemId } from '../engine/types';
 
 const RECIPES: ReadonlyArray<readonly [ItemId, ItemId, ItemId]> = [
+  ['tige-fer', 'crochet', 'tige-crochet'], // salle 1 : la tige de fer + le crochet du coffret
   ['crane-bois', 'chapeau-garde', 'marionnette'], // salle 4 : le chapeau sur le crâne
 ];
 

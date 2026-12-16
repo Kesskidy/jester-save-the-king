@@ -293,7 +293,9 @@ function renderInspectionContent(id: PouchEntryId, isBilletDecoded = false): str
     case 'flacon-belladone-2':
       return `
         <div class="pouch-inspect-object" data-inspect-card>
-          <img class="pouch-inspect-sprite" src="${asset('salle1/salle1_obj_flacon.webp')}" alt="" draggable="false" />
+          <img class="pouch-inspect-sprite" src="${asset(
+            id === 'flacon-belladone-2' ? 'salle6/salle6_obj_flacon-2.webp' : 'salle1/salle1_obj_flacon.webp',
+          )}" alt="" draggable="false" />
           <div class="pouch-inspect-detail">
             <span class="pouch-inspect-kicker">Preuve · Pièce à conviction</span>
             <h3>${id === 'flacon-vide' ? 'Flacon de belladone vide' : 'Second flacon de belladone'}</h3>
@@ -347,6 +349,7 @@ function renderInspectionContent(id: PouchEntryId, isBilletDecoded = false): str
     case 'sceau-or':
       return `
         <div class="pouch-inspect-object" data-inspect-card>
+          <img class="pouch-inspect-sprite" src="${asset('salle6/salle6_obj_sceau-or.webp')}" alt="" draggable="false" />
           <div class="pouch-inspect-detail">
             <span class="pouch-inspect-kicker">Preuve · Pièce à conviction</span>
             <div class="pouch-hallmark">⚜</div>
@@ -558,10 +561,13 @@ export function mountPouchInventory(
     if (e.target === inspectModalEl) closeInspect();
   };
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !inspectModalEl!.hidden) closeInspect();
+    if (e.key === 'Escape' && !inspectModalEl!.hidden) {
+      e.stopImmediatePropagation();
+      closeInspect();
+    }
   };
   inspectModalEl.addEventListener('click', onModalClick);
-  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onKeyDown, true);
 
   function getSceneMetrics(): {
     width: number;
@@ -1072,7 +1078,7 @@ export function mountPouchInventory(
       destroyed = true;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       inspectModalEl.removeEventListener('click', onModalClick);
       unsubscribe();
       for (const a of activeAnims) a.pause();

@@ -1,0 +1,493 @@
+/* ============================================================================
+ * BOURSE D'INVENTAIRE RP & MODALE D'INSPECTION (partagés par toutes les salles)
+ * ============================================================================ */
+
+.pouch-hud-btn {
+  position: absolute;
+  left: 2%;
+  bottom: 2.8%;
+  width: 6.4%;
+  aspect-ratio: 164 / 199;
+  z-index: var(--z-hud);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.78));
+  transition: transform 0.16s ease;
+}
+
+.pouch-hud-btn[hidden] {
+  display: none;
+}
+
+.pouch-hud-btn:hover,
+.pouch-hud-btn:focus-visible {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 12px rgba(244, 185, 66, 0.9));
+}
+
+.pouch-hud-btn.is-ready {
+  filter: drop-shadow(0 0 12px rgba(244, 185, 66, 0.92));
+}
+
+.pouch-hud-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 85%;
+  pointer-events: none;
+}
+
+.pouch-hud-count {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ui-slate-dark);
+  border: 2px solid var(--ui-gold);
+  color: var(--ui-gold-bright);
+  font-family: var(--font-ui-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}
+
+.pouch-hud-dot {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ffe066;
+  border: 2px solid #1b120b;
+  box-shadow: 0 0 10px #f4b942;
+  pointer-events: none;
+}
+
+.pouch-hud-dot[hidden] {
+  display: none;
+}
+
+.pouch-hud-flyer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1100;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85));
+}
+
+.pouch-hud-modal {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-pouch);
+  background: #0b0d11;
+}
+
+.pouch-hud-modal[hidden] {
+  display: none;
+}
+
+.pouch-hud-host {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+}
+
+.pouch-hud-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: var(--z-close);
+}
+
+/* Vue intérieure : bourse + main plein cadre 16:9 */
+.pouch-rp-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0b0d11;
+  user-select: none;
+  overflow: hidden;
+}
+
+.pouch-rp-stage {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.pouch-rp-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+}
+
+.pouch-rp-bg.is-pouch-back {
+  z-index: 1;
+}
+
+.pouch-rp-bg.is-pouch-top {
+  z-index: 500;
+}
+
+.pouch-palm-flash {
+  position: absolute;
+  width: 22%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  transform: scale(0.4);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 120, 0.95) 0%, rgba(244, 185, 66, 0.35) 55%, transparent 75%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 510;
+}
+
+/* Pas de z-index propre sur items-layer : chaque objet s'intercale librement sous (20..450) ou au-dessus (600+) de is-pouch-top (500) */
+.pouch-items-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pouch-rp-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.72));
+  transition: filter 120ms ease;
+}
+
+.pouch-rp-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.pouch-rp-item.is-fallback {
+  border-radius: 8px;
+  background: var(--fallback-bg, #555);
+  border: 2px solid rgba(240, 224, 184, 0.45);
+  padding: 4px;
+}
+
+.pouch-rp-fallback-label {
+  font: 700 11px / 1.1 Georgia, serif;
+  color: #f7efe2;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+}
+
+.pouch-rp-item:hover,
+.pouch-rp-item:focus-visible {
+  filter: drop-shadow(0 0 7px #f4b942) brightness(1.12);
+}
+
+.pouch-rp-item.is-held {
+  cursor: grabbing;
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.6)) brightness(1.1);
+}
+
+.pouch-rp-item.is-inspectable {
+  cursor: zoom-in;
+}
+
+.pouch-rp-item.is-inspectable:hover,
+.pouch-rp-item.is-inspectable:focus-visible {
+  filter: drop-shadow(0 0 9px #f4b942) brightness(1.16);
+}
+
+/* Modale d'inspection RP dans la bourse (clic sur un objet seul dans la main) */
+.pouch-inspect-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 6, 4, 0.74);
+  cursor: pointer;
+}
+
+.pouch-inspect-modal[hidden] {
+  display: none;
+}
+
+.pouch-inspect-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.pouch-inspect-sheet {
+  position: relative;
+  width: 34%;
+  aspect-ratio: 740 / 1080;
+  container-type: inline-size;
+  cursor: default;
+  transform: rotate(-0.8deg);
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.78));
+}
+
+.pouch-inspect-sheet.is-crumpled {
+  width: 36%;
+  aspect-ratio: 804 / 1080;
+}
+
+.pouch-inspect-ink {
+  position: absolute;
+  inset: 10% 11% 9% 12%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3.6cqw;
+  color: #2b180c;
+  mix-blend-mode: multiply;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.is-badscript {
+  font-family: 'Bad Script', 'Segoe Print', cursive;
+}
+
+.is-reenie {
+  font-family: 'Reenie Beanie', 'Segoe Print', cursive;
+}
+
+.pouch-inspect-ink h3 {
+  margin: 0;
+  font-size: 8.2cqw;
+  line-height: 1.08;
+  font-weight: 400;
+  text-align: center;
+  color: #4a210f;
+  text-decoration: underline;
+  text-underline-offset: 1cqw;
+}
+
+.pouch-inspect-sub {
+  margin: 0;
+  font-size: 5cqw;
+  line-height: 1.25;
+}
+
+.pouch-inspect-ink ul {
+  margin: 0;
+  padding-left: 5cqw;
+  font-size: 4.9cqw;
+  line-height: 1.32;
+}
+
+.pouch-inspect-ink li {
+  margin-bottom: 1.8cqw;
+}
+
+.pouch-inspect-ink p {
+  margin: 0;
+  font-size: 5.2cqw;
+  line-height: 1.35;
+}
+
+.pouch-inspect-strike {
+  color: #8f1616;
+  font-size: 4.8cqw !important;
+  transform: rotate(-1.5deg);
+}
+
+.pouch-inspect-note {
+  padding-top: 2cqw;
+  border-top: 1px dashed rgba(74, 33, 15, 0.35);
+  color: #5c2810;
+  font-size: 4.9cqw !important;
+}
+
+.pouch-inspect-sign {
+  text-align: right;
+  color: #8f1616;
+  font-size: 5.3cqw !important;
+  margin-top: 1cqw !important;
+}
+
+.pouch-cipher-line {
+  font-size: 7.4cqw !important;
+  line-height: 1.12 !important;
+  letter-spacing: 0.02em;
+  text-align: center;
+  transform: rotate(-1.1deg);
+}
+
+.pouch-cipher-hint {
+  margin-top: 4cqw !important;
+  text-align: right;
+  font-size: 7.5cqw !important;
+  color: #5a341b;
+}
+
+.pouch-inspect-object {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: 58%;
+  padding: 24px 30px;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at center, rgba(46, 31, 18, 0.96), rgba(22, 15, 10, 0.97));
+  border: 2px solid rgba(217, 164, 65, 0.65);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.8);
+  color: #f0e0b8;
+  cursor: default;
+}
+
+.pouch-inspect-sprite {
+  width: 150px;
+  max-height: 220px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65));
+}
+
+.pouch-inspect-composite {
+  position: relative;
+  width: 150px;
+  height: 170px;
+  flex: none;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65));
+}
+
+.pouch-inspect-detail {
+  font: 17px / 1.5 Georgia, serif;
+}
+
+.pouch-inspect-kicker {
+  display: block;
+  margin-bottom: 4px;
+  font: 600 12px / 1.2 system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(244, 185, 66, 0.85);
+}
+
+.pouch-inspect-detail h3 {
+  margin: 0 0 8px;
+  font: 700 22px / 1.2 Georgia, serif;
+  color: #f7e6bf;
+}
+
+.pouch-inspect-detail p {
+  margin: 0;
+}
+
+.pouch-hallmark {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 4px 14px;
+  border-radius: 99px;
+  border: 1px solid rgba(244, 185, 66, 0.5);
+  background: rgba(244, 185, 66, 0.12);
+  color: #f4b942;
+  font: 700 26px / 1.2 Georgia, serif;
+  letter-spacing: 0.08em;
+}
+
+.pouch-inspect-book {
+  position: relative;
+  width: 66%;
+  aspect-ratio: 1280 / 987;
+  container-type: inline-size;
+  cursor: default;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.78));
+}
+
+.pouch-inspect-book-left,
+.pouch-inspect-book-right {
+  position: absolute;
+  top: 8.5%;
+  height: 74%;
+  color: #2c190c;
+  mix-blend-mode: multiply;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.pouch-inspect-book-left {
+  left: 8.5%;
+  width: 38.5%;
+}
+
+.pouch-inspect-book-right {
+  left: 52.5%;
+  width: 39%;
+}
+
+.pouch-book-ribbon-guard {
+  float: left;
+  width: 31%;
+  height: 35%;
+  margin: 0 3.5% 2% 0;
+}
+
+.pouch-inspect-book-left h3 {
+  margin: 0 0 2cqw;
+  font-size: 3.4cqw;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.pouch-inspect-book-left ul {
+  margin: 0;
+  padding-left: 3cqw;
+  font-size: 2.7cqw;
+  line-height: 1.5;
+}
+
+.pouch-inspect-book-right p {
+  margin: 0 0 2.5cqw;
+  font-size: 2.7cqw;
+  line-height: 1.45;
+}
+
+.pouch-gold-dust {
+  clear: both;
+  color: #8c5a08;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pouch-rp-item {
+    transition: none;
+  }
+}

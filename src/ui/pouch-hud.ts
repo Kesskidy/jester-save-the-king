@@ -14,18 +14,23 @@ import {
 export const POUCH_ICON_SRC = asset('common/common_ui_bourse-icone.webp');
 export const CLOSE_ICON_SRC = asset('common/common_ui_fermer.webp');
 
-export interface PouchHudOptions {
+export interface PouchHudHooks {
+  /** Permet de bloquer temporairement l'ouverture (ex. mini-jeu actif) */
+  canOpen?: () => boolean;
+  /** Appelé avant d'ouvrir la bourse (ex. fermer une modale ou un dialogue ouvert) */
+  onBeforeOpen?: () => void;
+  /** Appelé à chaque changement d'état ouvert/fermé de la bourse */
+  onOpenChange?: (open: boolean) => void;
+  onCraft?: (a: ItemId, b: ItemId, result: ItemId) => void;
+  onInspect?: (id: PouchEntryId) => void;
+}
+
+export interface PouchHudOptions extends PouchHudHooks {
   store: GameStore;
   /** Conteneur où monter le bouton sac (défaut : sceneEl ; permet de l'insérer dans le dock bas-gauche du HUD) */
   buttonParent?: HTMLElement;
   /** Libellé accessible du bouton de fermeture de la bourse (défaut : 'Fermer le sac') */
   closeLabel?: string;
-  /** Permet de bloquer temporairement l'ouverture (ex. mini-jeu actif) */
-  canOpen?: () => boolean;
-  /** Appelé avant d'ouvrir la bourse (ex. fermer une modale ou un dialogue ouvert) */
-  onBeforeOpen?: () => void;
-  onCraft?: (a: ItemId, b: ItemId, result: ItemId) => void;
-  onInspect?: (id: PouchEntryId) => void;
 }
 
 export interface FlyToPouchOptions {
@@ -48,6 +53,7 @@ export interface PouchHudHandle {
   isOpen(): boolean;
   setHidden(hidden: boolean): void;
   setHighlight(highlighted: boolean, tooltip?: string): void;
+  setHooks(hooks: PouchHudHooks): void;
   flyToPouch(opts: FlyToPouchOptions): void;
   jigglePouch(kind?: 'in' | 'out'): void;
   getBagCenterInScene(): { x: number; y: number };
@@ -76,7 +82,15 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
   let pouchHandle: PouchInventoryHandle | null = null;
   let anims: JSAnimation[] = [];
   let flyers: HTMLElement[] = [];
+  let inFlightCount = 0;
   let destroyed = false;
+  let hooks: PouchHudHooks = {
+    canOpen: options.canOpen,
+    onBeforeOpen: options.onBeforeOpen,
+    onOpenChange: options.onOpenChange,
+    onCraft: options.onCraft,
+    onInspect: options.onInspect,
+  };
 
   const bagBtn = document.createElement('button');
   bagBtn.type = 'button';
@@ -118,7 +132,7 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
 
   function syncCount(): void {
     const s = store.get();
-    const total = s.inventory.length + s.evidence.length;
+    const total = Math.max(0, s.inventory.length + s.evidence.length - inFlightCount);
     countEl.textContent = String(total);
     bagBtn.setAttribute('aria-label', `Ouvrir le sac du Bouffon (${total} objet${total > 1 ? 's' : ''})`);
   }
@@ -173,10 +187,17 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
     return { x: sceneRect.width * 0.055, y: sceneRect.height * 0.9 };
   }
 
-  function commitEntry(entryId?: PouchEntryId, addToStore?: boolean): void {
-    if (!entryId || addToStore === false) return;
-    if (isEvidenceId(entryId)) store.addEvidence(entryId);
-    else store.addItem(entryId);
+  function commitEntry(entryId?: PouchEntryId, addToStore?: boolean): boolean {
+    if (!entryId || addToStore === false) return false;
+    const s = store.get();
+    if (isEvidenceId(entryId)) {
+      if (s.evidence.includes(entryId)) return false;
+      store.addEvidence(entryId);
+      return true;
+    }
+    if (s.inventory.includes(entryId)) return false;
+    store.addItem(entryId);
+    return true;
   }
 
   function flyToPouch(opts: FlyToPouchOptions): void {
@@ -185,8 +206,18 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
     const sceneRect = sceneEl.getBoundingClientRect();
     const fromRect = getRect(opts.fromEl);
 
-    if (!src || sceneRect.width <= 0 || fromRect.width <= 0 || prefersReducedMotion()) {
+    // Commit immédiat dans le store pour ne jamais perdre un objet/preuve si le joueur quitte ou recharge pendant le vol
+    const willAnimate = Boolean(src && sceneRect.width > 0 && fromRect.width > 0 && !prefersReducedMotion());
+    let countedInFlight = false;
+    if (willAnimate) {
+      countedInFlight = commitEntry(opts.entryId, opts.addToStore);
+      if (countedInFlight) {
+        inFlightCount += 1;
+        syncCount();
+      }
+    } else {
       commitEntry(opts.entryId, opts.addToStore);
+      syncCount();
       jigglePouch('in');
       opts.onArrive?.();
       return;
@@ -204,7 +235,7 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
 
     const flyer = document.createElement('img');
     flyer.className = 'pouch-hud-flyer';
-    flyer.src = src;
+    flyer.src = src!;
     flyer.alt = '';
     flyer.draggable = false;
     flyer.style.width = `${baseSize.toFixed(1)}px`;
@@ -239,7 +270,10 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
         flyer.remove();
         flyers = flyers.filter((f) => f !== flyer);
         if (destroyed) return;
-        commitEntry(opts.entryId, opts.addToStore);
+        if (countedInFlight) {
+          inFlightCount = Math.max(0, inFlightCount - 1);
+        }
+        syncCount();
         jigglePouch('in');
         opts.onArrive?.();
       },
@@ -249,14 +283,15 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
 
   function open(): void {
     if (destroyed || !modalEl.hidden) return;
-    if (options.canOpen && !options.canOpen()) return;
-    options.onBeforeOpen?.();
+    if (hooks.canOpen && !hooks.canOpen()) return;
+    hooks.onBeforeOpen?.();
     modalEl.hidden = false;
+    hooks.onOpenChange?.(true);
     pouchHandle?.destroy();
     pouchHandle = mountPouchInventory(hostEl, {
       store,
-      onCraft: options.onCraft,
-      onInspect: options.onInspect,
+      onCraft: (a, b, result) => hooks.onCraft?.(a, b, result),
+      onInspect: (id) => hooks.onInspect?.(id),
     });
     closeBtn.focus();
   }
@@ -266,6 +301,7 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
     pouchHandle?.destroy();
     pouchHandle = null;
     modalEl.hidden = true;
+    hooks.onOpenChange?.(false);
     syncCount();
   }
 
@@ -313,11 +349,15 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
       bagBtn.classList.toggle('is-ready', highlighted);
       if (tooltip) bagBtn.title = tooltip;
     },
+    setHooks(nextHooks: PouchHudHooks): void {
+      hooks = { ...nextHooks };
+    },
     flyToPouch,
     jigglePouch,
     getBagCenterInScene,
     destroy(): void {
       destroyed = true;
+      inFlightCount = 0;
       bagBtn.removeEventListener('click', onBagClick);
       closeBtn.removeEventListener('click', onCloseClick);
       window.removeEventListener('keydown', onKeyDown, true);
