@@ -1,7 +1,7 @@
 import { animate, type JSAnimation } from 'animejs';
 import { asset, ensureGameFonts } from '../engine/assets';
 import { audioSettings, effectiveAudioVolume, type AudioSettingsStore } from '../engine/audio-settings';
-import { computeNextHint, HINT_COSTS } from '../engine/hints';
+import { computeNextHint } from '../engine/hints';
 import { motionDuration, prefersReducedMotion } from '../engine/motion';
 import { notebookNotes, type NotebookNotesStore } from '../engine/notebook-notes';
 import type { PouchEntryId } from '../engine/pouch';
@@ -27,15 +27,18 @@ export const CANDLE_LAYER_SRCS = {
   flame: asset('common/common_ui_bougie-flamme.webp'),
 } as const;
 
-const RAT_ICON_SVG = `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
-  <circle cx="19" cy="18" r="10" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="3"/>
-  <circle cx="45" cy="18" r="10" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="3"/>
-  <path d="M16 32c0-10 7-17 16-17s16 7 16 17c0 11-9 21-16 21s-16-10-16-21Z" fill="currentColor" opacity="0.18" stroke="currentColor" stroke-width="3"/>
-  <circle cx="25" cy="31" r="2.6" fill="currentColor"/>
-  <circle cx="39" cy="31" r="2.6" fill="currentColor"/>
-  <ellipse cx="32" cy="41" rx="4" ry="3" fill="currentColor"/>
-  <path d="M11 39h10M12 44h9M43 39h10M43 44h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-</svg>`;
+export const RAT_SPRITE_SRCS = {
+  peek: asset('common/rat_fantome_01_tete.webp'),
+  sniff: asset('common/rat_fantome_02_renifle.webp'),
+  walkSheet: asset('common/rat_fantome_03_marche_sheet.webp'),
+  stop: asset('common/rat_fantome_04_arret.webp'),
+  standUp: asset('common/rat_fantome_05_redresse.webp'),
+  idle: asset('common/rat_fantome_06_debout.webp'),
+} as const;
+
+const RAT_FIRST_DELAY_MS = 8500;
+const RAT_ROOM_DELAY_MS = 14000;
+const RAT_STAND_X_PCT = -18; // reste bien dans le coin bas-droit, sous la bougie
 
 export interface GameHudOptions {
   store: GameStore;
@@ -75,6 +78,7 @@ export interface GameHudHandle {
   clearToast(): void;
   openHint(): void;
   closeHint(): void;
+  showRatNow(): void;
   openNotebook(): void;
   closeNotebook(): void;
   toggleNotebook(): void;
@@ -124,12 +128,12 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   };
 
   function syncOverlayAttribute(): void {
-    const open = pouch.isOpen() || !notebookModal.hidden || !hintBubbleWrap.hidden;
+    const open = pouch.isOpen() || !notebookModal.hidden;
     sceneEl.dataset.overlayOpen = open ? 'true' : 'false';
     roomHooks.onOverlayChange?.(open);
   }
 
-  // --- Dock bas-gauche ordonné : [Bourse] [Carnet] [Rat] [Outils contextuels de salle] ---
+  // --- Dock bas-gauche ordonné : [Bourse] [Carnet] [Outils contextuels de salle] ---
   const dockLeftEl = document.createElement('div');
   dockLeftEl.className = 'hud-dock-left';
   dockLeftEl.setAttribute('data-slot', 'hud-dock-left');
@@ -375,15 +379,19 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     unsubNotes,
   );
 
-  // --- 2b. Bouton Indice du rat (dans le dock, après le carnet) + bulle ---
-  const hintBtn = document.createElement('button');
-  hintBtn.type = 'button';
-  hintBtn.className = 'hint-hud-btn';
-  hintBtn.hidden = options.showHint === false;
-  hintBtn.setAttribute('aria-label', 'Demander un indice au rat');
-  hintBtn.title = 'Indice du rat (palier 1 gratuit)';
-  hintBtn.innerHTML = `${RAT_ICON_SVG}<span class="hint-hud-tier" data-slot="hint-tier">?</span>`;
-  dockLeftEl.appendChild(hintBtn);
+  // --- 2b. Rat fantôme (bord droit, apparaît après un moment) + bulle légère ---
+  const ratHud = document.createElement('div');
+  ratHud.className = 'rat-hud';
+  ratHud.hidden = true;
+  ratHud.innerHTML = `
+    <button type="button" class="rat-actor" data-slot="rat-actor" aria-label="Parler au rat fantôme">
+      <span class="rat-sprite" data-slot="rat-sprite"></span>
+    </button>
+  `;
+  sceneEl.appendChild(ratHud);
+
+  const ratActor = ratHud.querySelector<HTMLButtonElement>('[data-slot="rat-actor"]')!;
+  const ratSprite = ratHud.querySelector<HTMLElement>('[data-slot="rat-sprite"]')!;
 
   const hintBubbleWrap = document.createElement('div');
   hintBubbleWrap.className = 'hint-bubble-wrap';
@@ -392,59 +400,86 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   hintBubbleWrap.setAttribute('aria-live', 'polite');
   sceneEl.appendChild(hintBubbleWrap);
 
-  const hintTierBadge = hintBtn.querySelector<HTMLElement>('[data-slot="hint-tier"]')!;
+  let ratMode: HudMode = 'playing';
+  let ratAppearTimer = 0;
+  let ratWalkTimer = 0;
+  let ratSequenceId = 0;
+  let ratPresent = false;
+  let ratAnimating = false;
+  let hintKind: 'none' | 'text' | 'prompt' = 'none';
 
   function getActiveHintKey(): string {
     return roomHooks.getHintKey?.() ?? options.store.get().currentRoom;
   }
 
-  function syncHintBadge(): void {
-    const key = getActiveHintKey();
-    const count = options.store.get().hintTiers[key] ?? 0;
-    hintTierBadge.textContent = count > 0 ? `${Math.min(3, count)}/3` : '?';
-    const nextCost = HINT_COSTS[count];
-    hintBtn.title =
-      count >= 3
-        ? 'Relire le dernier indice du rat (gratuit)'
-        : nextCost && nextCost > 0
-          ? `Indice du rat ${count + 1}/3 (−${nextCost} s)`
-          : 'Indice du rat 1/3 (gratuit)';
+  function clearRatTimers(): void {
+    if (ratAppearTimer) {
+      window.clearTimeout(ratAppearTimer);
+      ratAppearTimer = 0;
+    }
+    if (ratWalkTimer) {
+      window.clearInterval(ratWalkTimer);
+      ratWalkTimer = 0;
+    }
   }
 
   function closeHint(): void {
+    hintKind = 'none';
     if (hintBubbleWrap.hidden) return;
     hintBubbleWrap.hidden = true;
     hintBubbleWrap.innerHTML = '';
-    syncOverlayAttribute();
   }
 
-  function renderHintBubble(key: string, tier: number, text: string, costSec: number): void {
-    const nextCount = options.store.get().hintTiers[key] ?? 0;
-    const hasMore = nextCount < 3;
-    const nextCost = HINT_COSTS[nextCount] ?? 0;
-    const costLabel = costSec > 0 ? `−${costSec} s` : 'gratuit';
+  function hideRat(): void {
+    ratSequenceId++;
+    clearRatTimers();
+    ratPresent = false;
+    ratAnimating = false;
+    ratActor.classList.remove('is-walking', 'is-floating');
+    ratActor.style.transform = '';
+    ratActor.style.opacity = '';
+    ratHud.hidden = true;
+    closeHint();
+  }
 
+  function waitRatMs(ms: number, seqId: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        resolve(!destroyed && seqId === ratSequenceId);
+      }, ms);
+    });
+  }
+
+  function renderRatBubble(text: string): void {
+    hintKind = 'text';
     hintBubbleWrap.innerHTML = `
-      <div class="ui-bubble has-tail-bl">
-        <p class="ui-bubble-speaker">Le rat compagnon · Indice ${tier + 1}/3 (${costLabel})</p>
+      <div class="ui-bubble has-tail-br hint-bubble">
         <p class="ui-bubble-text">${text}</p>
-        <div class="hint-bubble-actions">
-          <span class="hint-bubble-meta">${hasMore ? `Suivant : ${nextCost > 0 ? `−${nextCost} s` : 'gratuit'}` : 'Dernier palier atteint'}</span>
-          <div style="display:flex;gap:6px;">
-            ${hasMore ? `<button type="button" class="ui-choice-btn is-accent" data-action="hint-more">Indice suivant</button>` : ''}
-            <button type="button" class="ui-choice-btn" data-action="hint-close">Compris</button>
-          </div>
+      </div>
+    `;
+    hintBubbleWrap.hidden = false;
+    if (!prefersReducedMotion()) {
+      anims.push(animate(hintBubbleWrap, { opacity: [0, 1], y: [6, 0], duration: 170, ease: 'outQuad' }));
+    }
+  }
+
+  function renderRatPrompt(): void {
+    hintKind = 'prompt';
+    hintBubbleWrap.innerHTML = `
+      <div class="ui-bubble has-tail-br hint-bubble is-prompt">
+        <div class="hint-prompt-row">
+          <span class="ui-bubble-text">Veux-tu plus d’aides ?</span>
+          <button type="button" class="ui-choice-btn is-accent hint-inline-btn" data-action="hint-more">Oui</button>
         </div>
       </div>
     `;
     hintBubbleWrap.hidden = false;
-    syncOverlayAttribute();
     if (!prefersReducedMotion()) {
-      anims.push(animate(hintBubbleWrap, { opacity: [0, 1], y: [6, 0], duration: 180, ease: 'outQuad' }));
+      anims.push(animate(hintBubbleWrap, { opacity: [0, 1], y: [6, 0], duration: 150, ease: 'outQuad' }));
     }
   }
 
-  function revealHintStep(): void {
+  function revealHintStep(withIntro = false): void {
     const key = getActiveHintKey();
     const currentCount = options.store.get().hintTiers[key] ?? 0;
     const res = computeNextHint(key, currentCount);
@@ -456,49 +491,174 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       }
       options.store.recordHint(res.key, res.nextStoredCount, res.isNewPaid);
     }
-    syncHintBadge();
-    renderHintBubble(res.key, res.tier, res.text, res.costSec);
+
+    let text = res.text;
+    if (withIntro && !options.store.getFlag('game.ratIntroduced')) {
+      options.store.setFlag('game.ratIntroduced', true);
+      text = `Coucou, moi c’est le rat fantôme ! ${res.text}`;
+    }
+    renderRatBubble(text);
+  }
+
+  async function spawnRatSequence(autoBubble: boolean): Promise<void> {
+    if (destroyed || options.showHint === false || ratMode !== 'playing') return;
+    if (ratAnimating || ratPresent) return;
+
+    const seqId = ++ratSequenceId;
+    ratAnimating = true;
+    ratActor.classList.remove('is-walking', 'is-floating');
+    ratHud.hidden = false;
+
+    const setPose = (src: string, walking = false): void => {
+      ratActor.classList.toggle('is-walking', walking);
+      ratSprite.style.backgroundImage = `url('${src}')`;
+      ratSprite.style.backgroundPosition = '0 0';
+    };
+
+    if (prefersReducedMotion()) {
+      setPose(RAT_SPRITE_SRCS.idle, false);
+      ratActor.style.opacity = '0.74';
+      ratActor.style.transform = `translateX(${RAT_STAND_X_PCT}%)`;
+      ratAnimating = false;
+      ratPresent = true;
+      if (autoBubble) {
+        const key = getActiveHintKey();
+        if ((options.store.get().hintTiers[key] ?? 0) === 0 || !options.store.getFlag('game.ratIntroduced')) {
+          revealHintStep(true);
+        }
+      }
+      return;
+    }
+
+    // 1. Apparition (01_tete — 0,8 s) : glisse depuis le bord droit
+    setPose(RAT_SPRITE_SRCS.peek);
+    ratActor.style.opacity = '0';
+    ratActor.style.transform = 'translateX(100%)';
+    anims.push(animate(ratActor, { translateX: ['100%', '0%'], opacity: [0, 0.72], duration: 800, ease: 'outQuad' }));
+    if (!(await waitRatMs(820, seqId))) return;
+
+    // 2. Sortie (02_renifle — 0,5 s)
+    setPose(RAT_SPRITE_SRCS.sniff);
+    anims.push(animate(ratActor, { translateX: ['0%', '-22%'], duration: 500, ease: 'inOutQuad' }));
+    if (!(await waitRatMs(500, seqId))) return;
+
+    // 3. Marche (03_marche_sheet — 1,5 s à 8 img/s) vers la gauche de la bougie
+    setPose(RAT_SPRITE_SRCS.walkSheet, true);
+    let walkFrame = 0;
+    ratWalkTimer = window.setInterval(() => {
+      walkFrame = (walkFrame + 1) % 4;
+      ratSprite.style.backgroundPosition = `${(walkFrame * 100) / 3}% 0`;
+    }, 125);
+    anims.push(animate(ratActor, { translateX: ['-22%', `${RAT_STAND_X_PCT}%`], duration: 1500, ease: 'linear' }));
+    if (!(await waitRatMs(1500, seqId))) return;
+    if (ratWalkTimer) {
+      window.clearInterval(ratWalkTimer);
+      ratWalkTimer = 0;
+    }
+
+    // 4. Arrêt (04_arret — 0,5 s)
+    setPose(RAT_SPRITE_SRCS.stop, false);
+    if (!(await waitRatMs(500, seqId))) return;
+
+    // 5. Redressement (05_redresse — 0,25 s)
+    setPose(RAT_SPRITE_SRCS.standUp, false);
+    if (!(await waitRatMs(250, seqId))) return;
+
+    // 6. Pose finale (06_debout + légère flottaison de fantôme)
+    setPose(RAT_SPRITE_SRCS.idle, false);
+    ratActor.style.opacity = '0.74';
+    ratActor.style.transform = `translateX(${RAT_STAND_X_PCT}%)`;
+    ratActor.classList.add('is-floating');
+    ratAnimating = false;
+    ratPresent = true;
+
+    if (autoBubble) {
+      const key = getActiveHintKey();
+      if ((options.store.get().hintTiers[key] ?? 0) === 0 || !options.store.getFlag('game.ratIntroduced')) {
+        revealHintStep(true);
+      }
+    }
+  }
+
+  function scheduleRatForRoom(): void {
+    hideRat();
+    if (destroyed || options.showHint === false || ratMode !== 'playing') return;
+    const delay = options.store.getFlag('game.ratIntroduced') ? RAT_ROOM_DELAY_MS : RAT_FIRST_DELAY_MS;
+    ratAppearTimer = window.setTimeout(() => {
+      ratAppearTimer = 0;
+      void spawnRatSequence(true);
+    }, delay);
+  }
+
+  function showRatNow(): void {
+    clearRatTimers();
+    if (ratMode !== 'playing') return;
+    if (ratPresent || ratAnimating) {
+      hideRat();
+    }
+    void spawnRatSequence(true);
   }
 
   function openHint(): void {
-    if (destroyed) return;
-    if (!hintBubbleWrap.hidden) {
+    if (destroyed || options.showHint === false) return;
+    if (!ratPresent && !ratAnimating) {
+      showRatNow();
+      return;
+    }
+    if (!ratPresent) return;
+
+    const key = getActiveHintKey();
+    const currentCount = options.store.get().hintTiers[key] ?? 0;
+
+    if (hintKind === 'prompt') {
       closeHint();
       return;
     }
-    const key = getActiveHintKey();
-    const currentCount = options.store.get().hintTiers[key] ?? 0;
     if (currentCount === 0) {
-      // Palier 1 toujours gratuit : affichage direct
-      revealHintStep();
+      revealHintStep(true);
       return;
     }
-    // Sinon on réaffiche d'abord le dernier palier déjà débloqué sans repayer, avec bouton « Indice suivant »
-    const lastRevealed = computeNextHint(key, currentCount - 1);
-    renderHintBubble(lastRevealed.key, lastRevealed.tier, lastRevealed.text, 0);
+    if (currentCount < 3) {
+      renderRatPrompt();
+      return;
+    }
+    if (!hintBubbleWrap.hidden) {
+      closeHint();
+    } else {
+      const last = computeNextHint(key, currentCount - 1);
+      renderRatBubble(last.text);
+    }
   }
 
-  const onHintBtnClick = (e: MouseEvent): void => {
+  const onRatClick = (e: MouseEvent): void => {
     e.stopPropagation();
     openHint();
   };
   const onHintBubbleClick = (e: MouseEvent): void => {
     e.stopPropagation();
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
-    if (!btn) return;
-    if (btn.dataset.action === 'hint-more') revealHintStep();
-    else if (btn.dataset.action === 'hint-close') closeHint();
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action="hint-more"]');
+    if (btn) {
+      revealHintStep(false);
+    } else if (hintKind === 'text') {
+      closeHint();
+    }
+  };
+  const onSceneDismissHint = (e: PointerEvent): void => {
+    if (hintBubbleWrap.hidden) return;
+    const target = e.target as Node | null;
+    if (target && (hintBubbleWrap.contains(target) || ratActor.contains(target))) return;
+    closeHint();
   };
 
-  hintBtn.addEventListener('click', onHintBtnClick);
+  ratActor.addEventListener('click', onRatClick);
   hintBubbleWrap.addEventListener('click', onHintBubbleClick);
-  const unsubStoreHint = options.store.subscribe(syncHintBadge);
-  syncHintBadge();
+  sceneEl.addEventListener('pointerdown', onSceneDismissHint);
 
   cleanups.push(
-    () => hintBtn.removeEventListener('click', onHintBtnClick),
+    clearRatTimers,
+    () => ratActor.removeEventListener('click', onRatClick),
     () => hintBubbleWrap.removeEventListener('click', onHintBubbleClick),
-    unsubStoreHint,
+    () => sceneEl.removeEventListener('pointerdown', onSceneDismissHint),
   );
 
   // --- 2c. Toast discret centré en haut de la scène ---
@@ -643,7 +803,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     if (audioWrap.classList.contains('is-open') && !audioWrap.contains(e.target as Node)) {
       closeAudioDrawerNow();
     }
-    if (!hintBubbleWrap.hidden && !hintBubbleWrap.contains(e.target as Node) && !hintBtn.contains(e.target as Node)) {
+    if (!hintBubbleWrap.hidden && !hintBubbleWrap.contains(e.target as Node) && !ratActor.contains(e.target as Node)) {
       closeHint();
     }
   };
@@ -812,22 +972,26 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   rafId = requestAnimationFrame(tick);
 
   function setMode(mode: HudMode): void {
+    const prevMode = ratMode;
+    ratMode = mode;
     const showPlayUi = mode === 'playing';
     const showAudio = mode !== 'hidden';
     dockLeftEl.hidden = !showPlayUi;
     pouch.setHidden(!showPlayUi);
     notebookBtn.hidden = !showPlayUi;
-    hintBtn.hidden = !showPlayUi || options.showHint === false;
     candleEl.hidden = !showPlayUi || options.showCandle === false;
     audioWrap.hidden = !showAudio;
     if (!showPlayUi) {
       pouch.close();
       closeNotebook();
-      closeHint();
+      hideRat();
       clearToast();
     } else {
       lastCrownPx = -1;
       renderCandle();
+      if (prevMode !== 'playing' || !ratAppearTimer) {
+        scheduleRatForRoom();
+      }
     }
   }
 
@@ -863,13 +1027,13 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
         onCraft: (a, b, result) => roomHooks.onCraft?.(a, b, result),
         onInspect: (id) => roomHooks.onInspect?.(id),
       });
-      syncHintBadge();
     },
-    isAnyOverlayOpen: () => pouch.isOpen() || !notebookModal.hidden || !hintBubbleWrap.hidden,
+    isAnyOverlayOpen: () => pouch.isOpen() || !notebookModal.hidden,
     notify,
     clearToast,
     openHint,
     closeHint,
+    showRatNow,
     openNotebook,
     closeNotebook,
     toggleNotebook,
@@ -908,7 +1072,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       cleanups = [];
       dockTools.clear();
       notebookBtn.remove();
-      hintBtn.remove();
+      ratHud.remove();
       dockLeftEl.remove();
       notebookModal.remove();
       hintBubbleWrap.remove();

@@ -372,7 +372,7 @@ function createRoom6(): RoomModule {
       const touchedPan = [loc[i], z].some((x) => x === 'left' || x === 'right');
       loc[i] = z;
       selectedCoin = null;
-      ctx.audio.playSfx('pieces', 0.5);
+      ctx.audio.playSfx('pieces', 0.32);
       placeTokens();
       if (z.startsWith('slot')) track(animate(tokens[i]!, { y: [-14, 0], scale: [1.2, 1], duration: motionDuration(450), ease: 'outBounce' }));
       if (touchedPan) levelBeam();

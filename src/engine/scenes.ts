@@ -59,6 +59,7 @@ export function createSceneManager(opts: SceneManagerOptions): SceneManager {
       active.unmount();
       active = null;
     }
+    opts.audio.stopAmbiances();
     opts.viewHost.innerHTML = '';
     resetHudForTransition();
   }
@@ -97,6 +98,7 @@ export function createSceneManager(opts: SceneManagerOptions): SceneManager {
         opts.curtain.innerHTML = '';
         await fadeCurtain(0, 1, options.durationMs ?? 300);
       } else if (options.kind === 'narrative') {
+        opts.audio.playSfx('ui-transition', 0.45);
         opts.curtain.innerHTML = `
           <div class="stage-narrative-card">
             <h2 class="stage-narrative-title">${options.title}</h2>
@@ -120,9 +122,11 @@ export function createSceneManager(opts: SceneManagerOptions): SceneManager {
       opts.store.markVisited(roomId);
       opts.store.setFlag('game.started', true);
 
-      // 5. Montage de la nouvelle salle
+      // 5. Montage de la nouvelle salle + musique & ambiance
+      opts.hud.setMode('hidden');
       opts.hud.setMode('playing');
       opts.hud.resumeTimer();
+      opts.audio.playRoomAudio(roomId);
       active = nextModule;
       await active.mount(opts.viewHost, ctx);
 

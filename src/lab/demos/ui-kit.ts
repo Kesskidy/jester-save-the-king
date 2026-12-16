@@ -53,6 +53,7 @@ export function createUiKitDemo(): LabDemo {
           <button type="button" class="lab-btn" data-action="toggle-fast">Vitesse ×1</button>
           <button type="button" class="lab-btn" data-action="penalty">−20 s</button>
           <button type="button" class="lab-btn" data-action="pause">Pause</button>
+          <button type="button" class="lab-btn is-primary" data-action="show-rat">Apparition Rat</button>
           <button type="button" class="lab-btn is-primary" data-action="toggle-wheel">Roue S4 : ON</button>
           <button type="button" class="lab-btn" data-sample="bubble">Bulle BD</button>
           <button type="button" class="lab-btn" data-sample="item-card">Carte Item</button>
@@ -398,6 +399,11 @@ export function createUiKitDemo(): LabDemo {
           pauseBtn.textContent = 'Reprendre';
           setStatus('Chrono bougie en pause.');
         }
+      } else if (action === 'show-rat') {
+        viewMode = 'scene';
+        syncView();
+        hud?.showRatNow();
+        setStatus('Le rat fantôme sort du bord droit…');
       } else if (action === 'toggle-wheel') {
         wheelEquipped = !wheelEquipped;
         wheelHudBtn.hidden = !wheelEquipped;

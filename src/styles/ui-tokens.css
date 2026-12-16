@@ -342,6 +342,31 @@
   border-color: var(--ui-parchment) transparent transparent transparent;
 }
 
+.ui-bubble.has-tail-br::before,
+.ui-bubble.has-tail-br::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  transform-origin: 0 0;
+  transform: skewX(26deg);
+}
+
+.ui-bubble.has-tail-br::before {
+  right: 16px;
+  bottom: -16px;
+  border-width: 16px 0 0 15px;
+  border-color: #1e1610 transparent transparent transparent;
+}
+
+.ui-bubble.has-tail-br::after {
+  right: 18px;
+  bottom: -11px;
+  border-width: 12px 0 0 11px;
+  border-color: var(--ui-parchment) transparent transparent transparent;
+}
+
 /* Variante hors-RP / indicative (encart narration, indice système, pensée) */
 .ui-bubble.is-indicative {
   background: linear-gradient(180deg, rgba(44, 49, 58, 0.95), rgba(25, 29, 36, 0.97));

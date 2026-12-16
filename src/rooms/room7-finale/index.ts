@@ -329,6 +329,7 @@ function createRoom7(): RoomModule {
       jester.hidden = false;
       setPose('pirouette');
       ctx.audio.playSfx('carafe');
+      ctx.audio.playMusic('room7-confrontation');
       await track(
         createTimeline()
           .add(jester, { x: ['-120%', '0%'], duration: motionDuration(700), ease: 'outQuad' })
@@ -568,6 +569,10 @@ function createRoom7(): RoomModule {
       closeZoom();
       hud.pauseTimer();
       hud.setMode('ending');
+      ctx.audio.stopAmbiances();
+      ctx.audio.playMusic(id === 'victoire' ? 'victory' : 'defeat');
+      if (id === 'roi-effondre') ctx.audio.playSfx('r07-king-fall');
+      else if (id === 'cachot') ctx.audio.playSfx('r07-guards');
 
       const secondsLeft = hud.getRemainingSeconds();
       const paidHints = store.get().paidHintsUsed;

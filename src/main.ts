@@ -86,6 +86,8 @@ async function boot(): Promise<void> {
     clearNonRoomScreen();
     hud.pauseTimer();
     hud.setMode('welcome');
+    audio.stopAmbiances();
+    audio.playMusic('menu');
     activeScreen = mountWelcomeScreen(viewHost!, {
       hasSavedGame: gameStore.hasSavedGame(),
       onNewGame: () => startNewGame(),
@@ -117,6 +119,8 @@ async function boot(): Promise<void> {
     clearNonRoomScreen();
     hud.pauseTimer();
     hud.setMode('video');
+    audio.stopMusic();
+    audio.stopAmbiances();
     void preloadRoom('room1');
     activeScreen = mountVideoScreen(viewHost!, {
       videoPath: 'common/common_video_intro.webm',
@@ -139,6 +143,8 @@ async function boot(): Promise<void> {
     clearNonRoomScreen();
     hud.pauseTimer();
     hud.setMode('video');
+    audio.stopAmbiances();
+    audio.playMusic('victory');
     activeScreen = mountVideoScreen(viewHost!, {
       videoPath: 'common/common_video_generique.webm',
       ariaLabel: 'Générique de fin',

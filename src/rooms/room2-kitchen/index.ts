@@ -513,7 +513,7 @@ function createRoom2(): RoomModule {
       order = order === 'asc' ? 'desc' : 'asc';
       store.setFlag('room2.orderDesc', order === 'desc');
       store.recordError();
-      ctx.audio.playSfx('erreur');
+      ctx.audio.playSfx('r02-shout');
       if (state === 'inspecting') {
         state = 'angry';
         syncVisualCues();
@@ -602,7 +602,7 @@ function createRoom2(): RoomModule {
         running = false;
         panel = null;
         store.setFlag('room2.chestOpened', true);
-        ctx.audio.playSfx('cadenas');
+        ctx.audio.playSfx('r02-chest');
         if (caughtTimer !== null) {
           window.clearTimeout(caughtTimer);
           caughtTimer = null;

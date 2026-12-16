@@ -55,67 +55,6 @@
   width: 6.15%;
 }
 
-.hud-dock-left > .hint-hud-btn {
-  position: relative;
-  flex: none;
-  pointer-events: auto;
-  width: 5.1%;
-  aspect-ratio: 1;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid var(--ui-gold-deep);
-  background: radial-gradient(circle at 35% 30%, #444b58, #1d2129 78%);
-  color: var(--ui-gold-bright);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 12px rgba(0, 0, 0, 0.78);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
-}
-
-.hud-dock-left > .hint-hud-btn[hidden] {
-  display: none;
-}
-
-.hud-dock-left > .hint-hud-btn:hover,
-.hud-dock-left > .hint-hud-btn:focus-visible {
-  transform: scale(1.08);
-  border-color: var(--ui-gold-bright);
-  filter: drop-shadow(0 0 10px rgba(244, 185, 66, 0.85));
-}
-
-.hud-dock-left > .hint-hud-btn:focus-visible {
-  outline: 2px solid var(--ui-gold-bright);
-  outline-offset: 3px;
-}
-
-.hint-hud-btn svg {
-  width: 64%;
-  height: 64%;
-  display: block;
-  pointer-events: none;
-}
-
-.hint-hud-tier {
-  position: absolute;
-  right: -4px;
-  bottom: -3px;
-  padding: 0 5px;
-  min-width: 20px;
-  height: 18px;
-  border-radius: 99px;
-  background: var(--ui-slate-dark);
-  border: 1.5px solid var(--ui-gold);
-  color: var(--ui-gold-bright);
-  font-family: var(--font-ui-body);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 15px;
-  text-align: center;
-  pointer-events: none;
-}
-
 /* Variante Salle 2 : dock déplacé en haut-gauche pour dégager 100 % du tonneau bas-gauche */
 .is-dock-top-left .hud-dock-left {
   top: 2.2%;
@@ -123,37 +62,118 @@
   align-items: flex-start;
 }
 
-/* ---------- 1c. Bulle d'indice du rat ---------- */
-.hint-bubble-wrap {
+/* ---------- 1b-bis. Rat fantôme (bord droit, apparaît après un moment) ---------- */
+.rat-hud {
   position: absolute;
-  left: 2%;
-  bottom: 16.5%;
-  z-index: var(--z-bubble);
-  max-width: min(44%, 460px);
-  pointer-events: auto;
+  right: 0;
+  bottom: 1.4%;
+  width: clamp(104px, 9.2%, 140px);
+  aspect-ratio: 1;
+  z-index: calc(var(--z-hud) + 1);
+  pointer-events: none;
+  user-select: none;
 }
 
-.is-dock-top-left .hint-bubble-wrap {
-  top: 15.5%;
-  bottom: auto;
+.rat-hud[hidden] {
+  display: none;
+}
+
+.rat-actor {
+  appearance: none;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0.74;
+  filter: drop-shadow(0 0 8px rgba(175, 228, 222, 0.42)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+  transition: filter 0.16s ease;
+}
+
+.rat-actor:hover,
+.rat-actor:focus-visible {
+  opacity: 0.9;
+  filter: drop-shadow(0 0 12px rgba(205, 246, 240, 0.72)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.65));
+}
+
+.rat-actor:focus-visible {
+  outline: 2px solid var(--ui-gold-bright);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.rat-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-position: 0 0;
+  pointer-events: none;
+}
+
+.rat-actor.is-walking .rat-sprite {
+  background-size: 400% 100%;
+}
+
+.rat-actor.is-floating .rat-sprite {
+  animation: rat-ghost-float 2.8s ease-in-out infinite;
+}
+
+@keyframes rat-ghost-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* ---------- 1c. Bulle d'indice du rat (compacte, en haut à gauche du rat, flèche bas-droite) ---------- */
+.hint-bubble-wrap {
+  position: absolute;
+  right: 10.2%;
+  bottom: 15.8%;
+  z-index: var(--z-bubble);
+  max-width: min(30%, 310px);
+  pointer-events: auto;
 }
 
 .hint-bubble-wrap[hidden] {
   display: none;
 }
 
-.hint-bubble-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 8px;
+.ui-bubble.hint-bubble {
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.38;
 }
 
-.hint-bubble-meta {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ui-parchment-muted);
+.ui-bubble.hint-bubble .ui-bubble-text {
+  font-size: 13px;
+  line-height: 1.38;
+}
+
+.hint-prompt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.hint-prompt-row .ui-bubble-text {
+  white-space: nowrap;
+}
+
+.hint-inline-btn {
+  padding: 3px 10px;
+  font-size: 12.5px;
+  line-height: 1.2;
+  flex: none;
 }
 
 /* ---------- 1d. Bandeau Toast centré en haut de la scène ---------- */
@@ -558,11 +578,11 @@
   color: var(--ui-gold-bright);
 }
 
-/* ---------- 5. Chrono Bougie verticale à calques (bas-droite) ---------- */
+/* ---------- 5. Chrono Bougie verticale à calques (côté droit, juste au-dessus du rat fantôme) ---------- */
 .candle-hud {
   position: absolute;
   right: 0.35%;
-  bottom: 1.8%;
+  bottom: 20%;
   z-index: var(--z-hud);
   width: clamp(78px, 7.6%, 112px);
   display: flex;
@@ -797,13 +817,15 @@
   .notebook-hud-btn,
   .audio-hud-btn,
   .audio-hud-drawer,
-  .candle-smoke {
+  .candle-smoke,
+  .rat-actor {
     transition: none;
   }
 
   .candle-flame-art,
   .candle-smoke svg,
-  .candle-hud.is-critical .candle-digital {
+  .candle-hud.is-critical .candle-digital,
+  .rat-actor.is-floating .rat-sprite {
     animation: none;
   }
 }

@@ -446,10 +446,10 @@
 .s5-tunnel-item:not(:disabled):hover,
 .s5-tunnel-item:not(:disabled):focus-visible { filter: drop-shadow(0 0 8px #f4b942) brightness(1.15); outline: none; }
 
-/* Décalé à gauche de la bougie HUD (right: 10.5%) */
+/* Décalé à gauche du rat fantôme en bas à droite (right: 12.2%) */
 .s5-tunnel-nav {
   position: absolute;
-  right: 10.5%;
+  right: 12.2%;
   bottom: 4%;
   z-index: 25;
   display: flex;
