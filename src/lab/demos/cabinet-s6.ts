@@ -1,4 +1,4 @@
-import { animate, stagger, utils } from 'animejs';
+import { animate, createTimer, stagger, utils } from 'animejs';
 import { asset } from '../../engine/assets';
 import { makeDraggable, type DraggableHandle } from '../../engine/drag';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
@@ -97,7 +97,7 @@ export function createCabinetS6Demo(): LabDemo {
           ${layer('coffret', 'salle6_obj_coffret', 'Coffret verrouillé')}
           <div class="s1-zoom" data-slot="zoom" hidden></div>
           <div class="s1-exit" data-slot="exit" hidden>
-            <p>Tu emboîtes le pas du Chambellan vers la salle de banquet…<br><small>Salle 7 : le verdict (à venir).</small></p>
+            <p>Tu emboîtes le pas du Chambellan vers la salle de banquet…<br><small>Salle 7 : le verdict.</small></p>
           </div>
         </div>
         <div class="s1-inventory" data-slot="inventory" aria-label="Inventaire"></div>
@@ -615,7 +615,12 @@ export function createCabinetS6Demo(): LabDemo {
     }
     listen(exitHit, 'click', () => {
       exitEl.hidden = false;
-      track(animate(exitEl, { opacity: [0, 1], duration: motionDuration(600) }));
+      track(animate(exitEl, { opacity: [0, 1], duration: motionDuration(600) }))
+        // le temps de lire la phrase (non raccourci : c'est de la lecture), puis le shell ouvre le banquet
+        .then(() => track(createTimer({ duration: 1600 })))
+        .then(() => {
+          if (rootEl === root) root.dispatchEvent(new CustomEvent('lab:goto', { detail: 'banquet-s7', bubbles: true }));
+        });
     });
 
     // ── HUD : indice du rat (3 paliers) + raccourcis de test

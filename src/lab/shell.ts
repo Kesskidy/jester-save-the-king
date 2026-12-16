@@ -1,6 +1,7 @@
 import './lab.css';
 import type { LabDemo } from '../engine/types';
 import { createBalanceS6Demo } from './demos/balance-s6';
+import { createBanquetS7Demo } from './demos/banquet-s7';
 import { createCabinetS6Demo } from './demos/cabinet-s6';
 import { createCellS4Demo } from './demos/cell-s4';
 import { createCandleKeyS1Demo } from './demos/candle-key-s1';
@@ -21,6 +22,7 @@ export function mountLabShell(container: HTMLElement): void {
     createCookS2Demo(),
     createCellS4Demo(),
     createCabinetS6Demo(),
+    createBanquetS7Demo(),
     createChainsS3Demo(),
     createPouchCraftDemo(),
     createInventoryDndDemo(),
