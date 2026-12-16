@@ -4,7 +4,8 @@ import { HYPOCRAS_STEPS, type CookingSortOrder, type MedievalTimeUnit } from '..
 
 export const ROOM2_LAYOUT = {
   salle2_obj_tonneau: { x: 0.55, y: 69.41, w: 16.69, h: 30.59 },
-  salle2_perso_bouffon_cache: { x: 3.4, y: 51, w: 11.8, h: 34 },
+  // Accroupi au sol DEVANT le tonneau (côté joueur) : le tonneau le sépare du chef, au fond.
+  salle2_perso_bouffon_cache: { x: 9, y: 64, w: 11.8, h: 34 },
   salle2_perso_bouffon_fuite: { x: 40, y: 52, w: 19.2, h: 46 },
   salle2_obj_livre: { x: 71.03, y: 44.25, w: 13.49, h: 13.33 },
   salle2_obj_coffre: { x: 84.82, y: 57.25, w: 10.85, h: 17.71 },

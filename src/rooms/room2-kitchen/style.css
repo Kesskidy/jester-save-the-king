@@ -465,6 +465,11 @@
   animation: s2-jester-breathe 1.8s ease-in-out infinite alternate;
 }
 
+/* Le Bouffon caché passe au-dessus du tonneau (déclaré après lui dans le HTML). */
+.s2-jester {
+  z-index: 1;
+}
+
 .s2-jester-run {
   z-index: 5;
 }
