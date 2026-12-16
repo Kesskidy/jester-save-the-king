@@ -70,25 +70,6 @@
   opacity: 1;
 }
 
-.s2-hidden-tag {
-  position: absolute;
-  left: 1%;
-  bottom: 31%;
-  padding: 3px 8px;
-  border-radius: 4px;
-  background: #2d6a4f;
-  color: #fff;
-  font-size: 13px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s;
-  z-index: 2;
-}
-
-.s2-scene.is-hidden .s2-hidden-tag {
-  opacity: 1;
-}
-
 .s2-alert {
   position: absolute;
   top: 10%;
@@ -486,7 +467,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .s2-scene::after,
-  .s2-hidden-tag,
   .s2-padlock-wheel,
   .s2-padlock-shackle {
     transition: none;

@@ -171,7 +171,6 @@ function createRoom2(): RoomModule {
           <img src="${asset('salle2/salle2_perso_bouffon-fuite.webp')}" alt="" draggable="false">
         </div>
         ${hot('salle2_obj_tonneau', 'Se cacher derrière le tonneau (Espace)', 'hide')}
-        <div class="s2-hidden-tag">Caché derrière le tonneau</div>
         <div class="s2-alert" data-slot="alert" role="alert" hidden></div>
         <div class="s2-overlay" data-slot="panel" hidden></div>
         <div class="s1-exit s2-out" data-slot="out" hidden></div>
