@@ -4,12 +4,13 @@ import type { InnocentId, RankId, SuspectId } from '../../puzzles/verdict';
 export const ROOM7_LAYOUT = {
   tablee: { x: 12.65, y: 50.39, w: 74.71, h: 35.16 },
   carafe: { x: 40.92, y: 40.33, w: 4.63, h: 26.99 },
-  roi: { x: 42.55, y: 20, w: 14.9, h: 44 },
-  coupe: { x: 55.2, y: 41, w: 2.6, h: 7.5 },
-  queux: { x: 9.5, y: 25, w: 17.5, h: 40 },
-  echanson: { x: 28.4, y: 18, w: 9.5, h: 46 },
-  connetable: { x: 59.5, y: 19, w: 18.9, h: 46 },
-  chambellan: { x: 77.5, y: 17, w: 12.5, h: 48 },
+  roi: { x: 42.55, y: 28, w: 14.9, h: 44 },
+  coupe: { x: 55.2, y: 49, w: 2.6, h: 7.5 },
+  queux: { x: 9.5, y: 33, w: 17.5, h: 40 },
+  echanson: { x: 28.4, y: 26, w: 9.5, h: 46 },
+  connetable: { x: 59.5, y: 27, w: 18.9, h: 46 },
+  // Descendu un peu moins que les autres : la déchirure de cape (CAPE_TEAR) doit rester au-dessus de la nappe.
+  chambellan: { x: 77.5, y: 22.5, w: 12.5, h: 48 },
   bouffon: { x: 14, y: 47, w: 32, h: 60 },
   flaque: { x: 33, y: 86, w: 22, h: 9 },
 } satisfies Record<string, LayerBox>;

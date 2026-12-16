@@ -160,11 +160,12 @@
 - ✅ `salle7_perso_echanson.webp` *(tache de vin sur la manche)* + `-visage-panique|soulage.webp`
 - ♻️ Maître Queux : `salle2/salle2_perso_chef-surpris.webp` réutilisé
 - ✅ `salle7_perso_chambellan.webp` *(de face, déchirure en bas à gauche de la cape)*
-- ❌ `salle7_perso_chambellan-visage-sur|demasque.webp`
+- ✅ `salle7_perso_chambellan-visage-sur|demasque.webp`
 - ✅ `salle7_perso_bouffon-pirouette|objection|salut.webp` *(de dos)*
 - ✅ `salle7_obj_coupe.webp`
-- ❌ `salle7_fx_flaque-hypocras.webp` *(carafe renversée sur les dalles)*
-- ❌ Fins : `salle7_fin_victoire.webp`, `salle7_fin_roi-effondre.webp`, `salle7_fin_cachot.webp`, `salle7_fin_temps-ecoule.webp`
+- ✅ `salle7_fx_flaque-hypocras.webp` *(carafe renversée sur les dalles)*
+- ✅ Fins : `salle7_fin_victoire.webp`, `salle7_fin_roi-effondre.webp`
+- ❌ Fins : `salle7_fin_cachot.webp`, `salle7_fin_temps-ecoule.webp`
 - ✅ Mini-jeu pirouette : `salle7_ui_jauge-cadre.webp` *(barre de bois dorée, fente vide ; la zone verte reste en CSS)* + `salle7_ui_jauge-curseur.webp` *(marotte de bouffon, pointe en bas)*
 - Prompts Gemini de tous les ❌ salle 7 : `Téléchargements/salle7-nano-banana/` (hors dépôt)
 - `salle7_fx_pirouette.webp` / `salle7_fx_arrestation.webp`
