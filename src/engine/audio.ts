@@ -182,6 +182,8 @@ export interface AudioManager {
   playMusic(id: MusicId, volume?: number): void;
   playRoomAudio(roomId: RoomId): void;
   playAmbiances(ids: readonly AmbianceId[], volume?: number): void;
+  setPaused(paused: boolean): void;
+  isPaused(): boolean;
   stopAmbiances(): void;
   stopMusic(): void;
   stopAll(): void;
@@ -193,6 +195,7 @@ export function createAudioManager(): AudioManager {
   let currentMusicId: MusicId | null = null;
   let currentMusic: Howl | null = null;
   let currentAmbiances: Array<{ id: AmbianceId; howl: Howl }> = [];
+  let paused = false;
 
   function stopAmbiances(): void {
     for (const item of currentAmbiances) {
@@ -212,9 +215,18 @@ export function createAudioManager(): AudioManager {
   return {
     unlock(): void {
       unlockAudioContext();
+      if (!paused && currentMusic && !currentMusic.playing()) {
+        currentMusic.play();
+      }
+      if (!paused) {
+        for (const item of currentAmbiances) {
+          if (!item.howl.playing()) item.howl.play();
+        }
+      }
     },
 
     playSfx(id: SfxId, volume = 0.72): void {
+      if (paused) return;
       const files = SFX_MANIFEST[id];
       if (!files || files.length === 0) return;
       const now = performance.now();
@@ -253,8 +265,12 @@ export function createAudioManager(): AudioManager {
         volume: 0,
       });
       currentMusic = next;
-      next.play();
-      next.fade(0, volume, 450);
+      if (!paused) {
+        next.play();
+        next.fade(0, volume, 450);
+      } else {
+        next.volume(volume);
+      }
     },
 
     playAmbiances(ids: readonly AmbianceId[], volume = 0.13): void {
@@ -267,9 +283,32 @@ export function createAudioManager(): AudioManager {
           loop: true,
           volume,
         });
-        howl.play();
+        if (!paused) howl.play();
         currentAmbiances.push({ id, howl });
       }
+    },
+
+    setPaused(nextPaused: boolean): void {
+      if (paused === nextPaused) return;
+      paused = nextPaused;
+      if (paused) {
+        if (currentMusic?.playing()) currentMusic.pause();
+        for (const item of currentAmbiances) {
+          if (item.howl.playing()) item.howl.pause();
+        }
+        for (const howl of sfxCache.values()) {
+          howl.stop();
+        }
+      } else {
+        if (currentMusic && !currentMusic.playing()) currentMusic.play();
+        for (const item of currentAmbiances) {
+          if (!item.howl.playing()) item.howl.play();
+        }
+      }
+    },
+
+    isPaused(): boolean {
+      return paused;
     },
 
     playRoomAudio(roomId: RoomId): void {

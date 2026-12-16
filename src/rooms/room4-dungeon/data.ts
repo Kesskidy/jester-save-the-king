@@ -19,7 +19,6 @@ export const ROOM4_LAYOUT = {
   crane: { x: 19.8, y: 65, w: 6.5, h: 10 },
   roueSol: { x: 66.2, y: 78.5, w: 6.6, h: 11.7 },
   lunes: { x: 50.2, y: 36.5, w: 12.2, h: 16.5 },
-  graffiti: { x: 90.8, y: 54.5, w: 7.2, h: 11.5 },
   billet: { x: 48.2, y: 77.2, w: 5.8, h: 8.2 },
   exitStairs: { x: 1.2, y: 8.5, w: 16.5, h: 68.5 },
 } satisfies Record<string, LayerBox>;

@@ -109,13 +109,10 @@ body,
   opacity: 0.92;
 }
 
-/* ---------- Écran d'accueil ---------- */
+/* ---------- Écran d'accueil (château à gauche, logo + boutons à droite à 75 %) ---------- */
 .welcome-screen {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   background: #0b0d11;
   overflow: hidden;
 }
@@ -126,91 +123,110 @@ body,
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: brightness(0.38) contrast(1.06) saturate(0.92);
-  transform: scale(1.03);
   pointer-events: none;
 }
 
-.welcome-vignette {
+.welcome-right {
   position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 44%, rgba(244, 185, 66, 0.14) 0%, rgba(10, 12, 16, 0.72) 60%, rgba(6, 7, 10, 0.96) 100%);
-  pointer-events: none;
-}
-
-.welcome-card {
-  position: relative;
+  right: 8%;
+  top: 0;
+  bottom: 6%;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 3.2cqw;
-  max-width: 78%;
-  padding: 3.2cqw 4cqw;
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(32, 36, 44, 0.9), rgba(16, 18, 24, 0.94));
-  border: 2px solid var(--ui-gold-deep);
-  box-shadow:
-    inset 0 0 0 1px rgba(229, 177, 58, 0.25),
-    0 24px 60px rgba(0, 0, 0, 0.85);
-}
-
-.welcome-portrait {
-  width: 15cqw;
-  max-width: 210px;
-  flex: none;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.85));
-  pointer-events: none;
-}
-
-.welcome-portrait img {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.welcome-content {
+  width: 42%;
   display: flex;
   flex-direction: column;
-  gap: 1.2cqw;
+  justify-content: center;
+  align-items: center;
+  gap: 1.8cqw;
+  padding: 2cqw 0;
 }
 
-.welcome-title {
-  margin: 0;
-  font-family: var(--font-ui-display);
-  font-size: clamp(22px, 3cqw, 40px);
-  font-weight: 700;
-  line-height: 1.12;
-  color: var(--ui-gold-bright);
-  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.75);
-}
-
-.welcome-pitch {
-  margin: 0;
-  font-family: var(--font-ui-body);
-  font-size: clamp(12.5px, 1.35cqw, 16.5px);
-  line-height: 1.55;
-  color: var(--ui-text);
-  max-width: 46ch;
+.welcome-logo {
+  display: block;
+  width: 92%;
+  max-width: 420px;
+  height: auto;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.72));
+  pointer-events: none;
+  user-select: none;
 }
 
 .welcome-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  margin-top: 0.6cqw;
+  gap: 0.75cqw;
+  width: 56%;
 }
 
-.welcome-cta {
-  padding: 10px 22px;
-  font-size: clamp(13px, 1.35cqw, 16px);
+.welcome-img-btn {
+  appearance: none;
+  display: block;
+  width: 82%;
+  max-height: 7.5cqh;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.68));
+  transition: transform 0.14s ease, filter 0.14s ease;
 }
 
-.welcome-note {
+.welcome-img-btn.is-main {
+  width: 94%;
+  max-height: 9.5cqh;
+}
+
+.welcome-img-btn img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.welcome-img-btn:hover,
+.welcome-img-btn:focus-visible {
+  transform: scale(1.05);
+  filter: drop-shadow(0 0 12px rgba(244, 185, 66, 0.85)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.75));
+}
+
+.welcome-img-btn:focus-visible {
+  outline: 2px solid var(--ui-gold-bright);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.welcome-howto-modal {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 10, 14, 0.76);
+  cursor: pointer;
+}
+
+.welcome-howto-modal[hidden] {
+  display: none;
+}
+
+.welcome-howto-card {
+  max-width: 540px;
+  cursor: default;
+}
+
+.welcome-howto-list {
   margin: 0;
-  font-size: clamp(11px, 1.05cqw, 13px);
-  color: var(--ui-text-muted);
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--ui-text);
 }
 
 /* ---------- Écran vidéo plein cadre 16:9 (Intro & Générique) ---------- */
@@ -225,11 +241,17 @@ body,
 }
 
 .video-screen-player {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
   background: #000;
+}
+
+.video-screen-player[hidden] {
+  display: none;
 }
 
 .video-screen-controls {
@@ -242,13 +264,24 @@ body,
   gap: 10px;
 }
 
+.video-screen-controls[hidden],
+.video-screen-controls [hidden] {
+  display: none;
+}
+
 .video-screen-fallback {
+  position: relative;
+  z-index: 5;
   max-width: 68%;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
+}
+
+.video-screen-fallback[hidden] {
+  display: none;
 }
 
 /* ---------- Classes communes aux 7 salles (100 % du stage 16:9) ---------- */

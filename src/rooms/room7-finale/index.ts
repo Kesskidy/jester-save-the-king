@@ -328,7 +328,6 @@ function createRoom7(): RoomModule {
       const jester = slot('jester');
       jester.hidden = false;
       setPose('pirouette');
-      ctx.audio.playSfx('carafe');
       ctx.audio.playMusic('room7-confrontation');
       await track(
         createTimeline()

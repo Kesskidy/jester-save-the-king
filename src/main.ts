@@ -42,13 +42,17 @@ async function boot(): Promise<void> {
   const viewHost = app.querySelector<HTMLElement>('[data-slot="view-host"]');
   if (!stage || !viewHost) throw new Error('Scène principale introuvable');
 
+  const audio = createAudioManager();
+
   // HUD unifié (bougie de pression/lore sans défaite temps pour l’instant)
   const hud = mountGameHud(stage, {
     store: gameStore,
+    audioManager: audio,
     initialRemainingSec: gameStore.get().remainingSec,
     startPaused: true,
     showCandle: true,
     showHint: true,
+    onReturnHome: () => showWelcome(),
   });
 
   // Rideau de transition monté en dernier enfant pour couvrir le HUD durant les fondus
@@ -59,7 +63,6 @@ async function boot(): Promise<void> {
   curtain.setAttribute('aria-hidden', 'true');
   stage.appendChild(curtain);
 
-  const audio = createAudioManager();
   let activeScreen: ScreenHandle | null = null;
 
   function clearNonRoomScreen(): void {
@@ -88,10 +91,22 @@ async function boot(): Promise<void> {
     hud.setMode('welcome');
     audio.stopAmbiances();
     audio.playMusic('menu');
+    const onWelcomeGesture = (): void => {
+      audio.unlock();
+      window.removeEventListener('pointerdown', onWelcomeGesture, true);
+      window.removeEventListener('keydown', onWelcomeGesture, true);
+    };
+    window.addEventListener('pointerdown', onWelcomeGesture, true);
+    window.addEventListener('keydown', onWelcomeGesture, true);
     activeScreen = mountWelcomeScreen(viewHost!, {
       hasSavedGame: gameStore.hasSavedGame(),
       onNewGame: () => startNewGame(),
       onResumeGame: () => resumeSavedGame(),
+      onCredits: () => {
+        unlockAudioContext();
+        audio.unlock();
+        playCredits();
+      },
     });
   }
 

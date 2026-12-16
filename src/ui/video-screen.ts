@@ -67,6 +67,7 @@ export function mountVideoScreen(host: HTMLElement, opts: VideoScreenOptions): S
 
   const showFallback = (): void => {
     if (unmounted) return;
+    video.pause();
     video.hidden = true;
     controlsEl.hidden = true;
     fallbackEl.hidden = false;

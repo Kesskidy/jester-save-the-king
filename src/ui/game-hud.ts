@@ -1,6 +1,8 @@
 import { animate, type JSAnimation } from 'animejs';
 import { asset, ensureGameFonts } from '../engine/assets';
+import type { AudioManager } from '../engine/audio';
 import { audioSettings, effectiveAudioVolume, type AudioSettingsStore } from '../engine/audio-settings';
+import { isEditableTarget } from '../engine/dom';
 import { computeNextHint } from '../engine/hints';
 import { motionDuration, prefersReducedMotion } from '../engine/motion';
 import { notebookNotes, type NotebookNotesStore } from '../engine/notebook-notes';
@@ -42,6 +44,7 @@ const RAT_STAND_X_PCT = -18; // reste bien dans le coin bas-droit, sous la bougi
 
 export interface GameHudOptions {
   store: GameStore;
+  audioManager?: AudioManager;
   audioStore?: AudioSettingsStore;
   notesStore?: NotebookNotesStore;
   /** Durée totale de la bougie en secondes (défaut : 25 min = 1500 s) */
@@ -52,12 +55,16 @@ export interface GameHudOptions {
   startPaused?: boolean;
   /** Masque la bougie si la salle ne l'utilise pas */
   showCandle?: boolean;
-  /** Affiche le bouton « Indice du rat » dans le dock (défaut : true) */
+  /** Affiche le bouton « Indice du rat » (défaut : true) */
   showHint?: boolean;
+  /** Affiche le bouton Pause en jeu (défaut : true) */
+  showPause?: boolean;
   /** Bloque temporairement l'ouverture du sac ou du carnet (ex. mini-jeu actif) */
   canOpenOverlays?: () => boolean;
   onBeforeOpenOverlay?: () => void;
   onOverlayChange?: (open: boolean) => void;
+  onPauseChange?: (paused: boolean) => void;
+  onReturnHome?: () => void;
   onCraft?: (a: ItemId, b: ItemId, result: ItemId) => void;
   onInspect?: (id: PouchEntryId) => void;
   onTimerExpire?: () => void;
@@ -86,6 +93,9 @@ export interface GameHudHandle {
   getRemainingSeconds(): number;
   setRemainingSeconds(sec: number): void;
   applyPenalty(penaltySec: number): void;
+  setPaused(paused: boolean): void;
+  isPaused(): boolean;
+  togglePause(): void;
   pauseTimer(): void;
   resumeTimer(): void;
   isTimerPaused(): boolean;
@@ -127,9 +137,28 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     onInspect: options.onInspect,
   };
 
+  function syncOverlayVideos(open: boolean): void {
+    if (open) {
+      for (const v of sceneEl.querySelectorAll('video')) {
+        if (!v.paused && !v.ended) {
+          pausedVideos.add(v);
+          v.pause();
+        }
+      }
+    } else {
+      for (const v of pausedVideos) {
+        if (v.isConnected) {
+          void v.play().catch(() => {});
+        }
+      }
+      pausedVideos.clear();
+    }
+  }
+
   function syncOverlayAttribute(): void {
-    const open = pouch.isOpen() || !notebookModal.hidden;
+    const open = pouch.isOpen() || !notebookModal.hidden || gamePaused;
     sceneEl.dataset.overlayOpen = open ? 'true' : 'false';
+    syncOverlayVideos(open);
     roomHooks.onOverlayChange?.(open);
   }
 
@@ -401,12 +430,17 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   sceneEl.appendChild(hintBubbleWrap);
 
   let ratMode: HudMode = 'playing';
+  let gamePaused = false;
+  let timerWasPausedBeforePause = false;
+  const pausedVideos = new Set<HTMLVideoElement>();
   let ratAppearTimer = 0;
   let ratWalkTimer = 0;
   let ratSequenceId = 0;
   let ratPresent = false;
   let ratAnimating = false;
+  let pendingRatMessage: string | null = null;
   let hintKind: 'none' | 'text' | 'prompt' = 'none';
+  const notifyCounts = new Map<string, number>();
 
   function getActiveHintKey(): string {
     return roomHooks.getHintKey?.() ?? options.store.get().currentRoom;
@@ -435,6 +469,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     clearRatTimers();
     ratPresent = false;
     ratAnimating = false;
+    pendingRatMessage = null;
     ratActor.classList.remove('is-walking', 'is-floating');
     ratActor.style.transform = '';
     ratActor.style.opacity = '';
@@ -521,7 +556,11 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       ratActor.style.transform = `translateX(${RAT_STAND_X_PCT}%)`;
       ratAnimating = false;
       ratPresent = true;
-      if (autoBubble) {
+      if (pendingRatMessage) {
+        const msg = pendingRatMessage;
+        pendingRatMessage = null;
+        renderRatBubble(msg);
+      } else if (autoBubble) {
         const key = getActiveHintKey();
         if ((options.store.get().hintTiers[key] ?? 0) === 0 || !options.store.getFlag('game.ratIntroduced')) {
           revealHintStep(true);
@@ -572,7 +611,11 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     ratAnimating = false;
     ratPresent = true;
 
-    if (autoBubble) {
+    if (pendingRatMessage) {
+      const msg = pendingRatMessage;
+      pendingRatMessage = null;
+      renderRatBubble(msg);
+    } else if (autoBubble) {
       const key = getActiveHintKey();
       if ((options.store.get().hintTiers[key] ?? 0) === 0 || !options.store.getFlag('game.ratIntroduced')) {
         revealHintStep(true);
@@ -675,28 +718,31 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       window.clearTimeout(toastTimer);
       toastTimer = 0;
     }
+    notifyCounts.clear();
     toastHost.hidden = true;
     toastHost.innerHTML = '';
   }
 
-  function notify(msg: string, tone: ToastTone = 'neutral', durationMs = 4600): void {
-    if (destroyed) return;
-    if (toastTimer) {
-      window.clearTimeout(toastTimer);
-      toastTimer = 0;
-    }
-    const toneClass = tone === 'ok' ? ' is-ok' : tone === 'err' ? ' is-err' : '';
-    toastHost.innerHTML = `<div class="ui-toast${toneClass}"></div>`;
-    toastHost.firstElementChild!.textContent = msg;
-    toastHost.hidden = false;
-    if (!prefersReducedMotion()) {
-      anims.push(animate(toastHost.firstElementChild!, { opacity: [0, 1], y: [-6, 0], duration: 180, ease: 'outQuad' }));
-    }
-    if (durationMs > 0) {
-      toastTimer = window.setTimeout(() => {
-        toastTimer = 0;
-        if (!destroyed) clearToast();
-      }, durationMs);
+  /**
+   * Plus de bandeau intrusif en haut d'écran : si le joueur s'acharne (8 clics+)
+   * sur la même action bloquée, le rat fantôme lui souffle l'information.
+   */
+  function notify(msg: string, _tone: ToastTone = 'neutral', _durationMs = 4600): void {
+    if (destroyed || options.showHint === false || ratMode !== 'playing') return;
+    const clean = msg.trim();
+    if (!clean) return;
+    const nextCount = (notifyCounts.get(clean) ?? 0) + 1;
+    notifyCounts.set(clean, nextCount);
+    if (nextCount === 8 || (nextCount > 8 && (nextCount - 8) % 5 === 0)) {
+      if (ratPresent) {
+        renderRatBubble(clean);
+      } else {
+        pendingRatMessage = clean;
+        if (!ratAnimating) {
+          clearRatTimers();
+          void spawnRatSequence(false);
+        }
+      }
     }
   }
   cleanups.push(clearToast);
@@ -937,16 +983,106 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     resizeObserver.observe(waxViewport);
   }
 
-  // Clavier Escape pour fermer le carnet libre ou la bulle d'indice
+  // --- 3b. Bouton Pause (haut-droite, à gauche du son) + modale Pause ---
+  const pauseBtn = document.createElement('button');
+  pauseBtn.type = 'button';
+  pauseBtn.className = 'pause-hud-btn';
+  pauseBtn.hidden = options.showPause === false;
+  pauseBtn.setAttribute('aria-label', 'Mettre le jeu en pause');
+  pauseBtn.title = 'Pause (P)';
+  pauseBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`;
+  sceneEl.appendChild(pauseBtn);
+
+  const pauseModal = document.createElement('div');
+  pauseModal.className = 'pause-modal';
+  pauseModal.hidden = true;
+  pauseModal.setAttribute('role', 'dialog');
+  pauseModal.setAttribute('aria-modal', 'true');
+  pauseModal.setAttribute('aria-label', 'Jeu en pause');
+  pauseModal.innerHTML = `
+    <div class="ui-card pause-card">
+      <h2 class="ui-card-title">Jeu en pause</h2>
+      <p class="ui-card-muted">La bougie, les sons et la musique sont suspendus.</p>
+      <div class="pause-actions">
+        <button type="button" class="ui-btn is-primary" data-action="pause-resume">Reprendre</button>
+        ${options.onReturnHome ? `<button type="button" class="ui-btn" data-action="pause-home">Accueil</button>` : ''}
+      </div>
+    </div>
+  `;
+  sceneEl.appendChild(pauseModal);
+
+  function setPaused(nextPaused: boolean): void {
+    if (destroyed || gamePaused === nextPaused) return;
+    if (nextPaused && ratMode !== 'playing') return;
+
+    gamePaused = nextPaused;
+    pauseModal.hidden = !gamePaused;
+    pauseBtn.setAttribute('aria-pressed', String(gamePaused));
+
+    if (gamePaused) {
+      timerWasPausedBeforePause = paused;
+      paused = true;
+      options.audioManager?.setPaused(true);
+      pauseModal.querySelector<HTMLButtonElement>('[data-action="pause-resume"]')?.focus({ preventScroll: true });
+    } else {
+      if (!timerWasPausedBeforePause) {
+        paused = false;
+        lastTickMs = performance.now();
+      }
+      options.audioManager?.setPaused(false);
+    }
+
+    syncOverlayAttribute();
+    options.onPauseChange?.(gamePaused);
+  }
+
+  function togglePause(): void {
+    setPaused(!gamePaused);
+  }
+
+  const onPauseBtnClick = (e: MouseEvent): void => {
+    e.stopPropagation();
+    togglePause();
+  };
+  const onPauseModalClick = (e: MouseEvent): void => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+    if (!btn) return;
+    if (btn.dataset.action === 'pause-resume') setPaused(false);
+    else if (btn.dataset.action === 'pause-home') {
+      setPaused(false);
+      options.onReturnHome?.();
+    }
+  };
+  pauseBtn.addEventListener('click', onPauseBtnClick);
+  pauseModal.addEventListener('click', onPauseModalClick);
+  cleanups.push(
+    () => pauseBtn.removeEventListener('click', onPauseBtnClick),
+    () => pauseModal.removeEventListener('click', onPauseModalClick),
+  );
+
+  // Clavier Escape / P pour fermer le carnet, la bulle ou basculer la pause
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.key === 'Escape') {
-      if (!notebookModal.hidden) {
+      if (gamePaused) {
+        e.stopImmediatePropagation();
+        setPaused(false);
+      } else if (!notebookModal.hidden) {
         e.stopImmediatePropagation();
         closeNotebook();
       } else if (!hintBubbleWrap.hidden) {
         e.stopImmediatePropagation();
         closeHint();
       }
+    } else if (
+      (e.key === 'p' || e.key === 'P') &&
+      options.showPause !== false &&
+      ratMode === 'playing' &&
+      !isEditableTarget(e.target) &&
+      notebookModal.hidden &&
+      !pouch.isOpen()
+    ) {
+      e.preventDefault();
+      togglePause();
     }
   };
   window.addEventListener('keydown', onKeyDown, true);
@@ -979,9 +1115,11 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     dockLeftEl.hidden = !showPlayUi;
     pouch.setHidden(!showPlayUi);
     notebookBtn.hidden = !showPlayUi;
+    pauseBtn.hidden = !showPlayUi || options.showPause === false;
     candleEl.hidden = !showPlayUi || options.showCandle === false;
     audioWrap.hidden = !showAudio;
     if (!showPlayUi) {
+      if (gamePaused) setPaused(false);
       pouch.close();
       closeNotebook();
       hideRat();
@@ -1028,7 +1166,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
         onInspect: (id) => roomHooks.onInspect?.(id),
       });
     },
-    isAnyOverlayOpen: () => pouch.isOpen() || !notebookModal.hidden,
+    isAnyOverlayOpen: () => pouch.isOpen() || !notebookModal.hidden || gamePaused,
     notify,
     clearToast,
     openHint,
@@ -1046,6 +1184,9 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       renderCandle();
     },
     applyPenalty: applyPenaltyInternal,
+    setPaused,
+    isPaused: () => gamePaused,
+    togglePause,
     pauseTimer(): void {
       paused = true;
     },
@@ -1077,6 +1218,8 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       notebookModal.remove();
       hintBubbleWrap.remove();
       toastHost.remove();
+      pauseBtn.remove();
+      pauseModal.remove();
       audioWrap.remove();
       candleEl.remove();
     },

@@ -192,7 +192,6 @@ function createRoom4(): RoomModule {
         <button type="button" class="s1-layer s1-hot" data-hot="apo" aria-label="L’Apothicaire derrière les barreaux" style="${boxStyle(ROOM4_LAYOUT.apothicaire)}"><span class="s4-fill" data-slot="apo-art"></span></button>
         <div class="s4-bars" aria-hidden="true" style="${boxStyle(ROOM4_LAYOUT.barreaux)}">${art('salle4_obj_barreaux')}</div>
         <button type="button" class="s1-layer s1-hot" data-hot="registre" aria-label="Registre d’écrou cloué près de la grille" style="${boxStyle(ROOM4_LAYOUT.registre)}">${art('salle4_obj_registre-ecrou')}</button>
-        <button type="button" class="s1-layer s1-hot s4-chalk-hot" data-hot="graffiti" aria-label="Chiffres gravés sur le mur de droite" style="${boxStyle(ROOM4_LAYOUT.graffiti)}"></button>
         <div class="s4-barrel-group" data-slot="barrel-group" style="${boxStyle(ROOM4_LAYOUT.tonneau)}">
           <button type="button" class="s1-layer s1-hot s4-barrel" data-hot="tonneau" aria-label="Tonneau en bois contre le mur droit">
             <img src="${TONNEAU_SRC}" alt="" draggable="false">
@@ -1132,18 +1131,6 @@ function createRoom4(): RoomModule {
       hud.notify('Trois phases lunaires gravées à la craie… Le chiffre sous le croissant renvoie à ton flacon.');
     }
 
-    function openGraffitiLeurre(): void {
-      if (phase === 'show') return;
-      zoom.hidden = false;
-      zoom.innerHTML = `<div class="s4-chalk-zoom is-stone" data-inspect-card>
-          <h3>Griffonnage dans la pierre</h3>
-          <p class="s4-graffiti-code">VII – II – IX</p>
-          <p class="s4-chalk-note">Gratté à l’ongle par un ancien prisonnier… Sans doute un vieux compte de jours (ou une fausse piste).</p>
-        </div>`;
-      const card = zoom.querySelector<HTMLElement>('[data-inspect-card]');
-      if (card) play(card, { scale: [0.86, 1], opacity: [0, 1], duration: 220, ease: 'outBack' });
-    }
-
     exitStairsBtn.addEventListener('click', () => {
       if (phase === 'show') return;
       if (!riddleLearned) {
@@ -1183,7 +1170,6 @@ function createRoom4(): RoomModule {
         }
       } else if (hot === 'registre') openRegister();
       else if (hot === 'lunes') openMoonSchema();
-      else if (hot === 'graffiti') openGraffitiLeurre();
       else if (hot === 'tonneau') inspectBarrel();
       else if (hot === 'roue-chiffre') pickUpWheel();
       else if (hot === 'crane-bois' || hot === 'chapeau-garde' || hot === 'billet-chiffre') pickUp(hot);
