@@ -181,7 +181,7 @@
   border-style: solid;
   border-width: 28px;
   border-color: transparent;
-  border-image-source: var(--ui-frame-url);
+  border-image-source: url('./cadre-bois.webp');
   border-image-slice: 112 fill;
   border-image-repeat: stretch;
   background: none;
@@ -245,7 +245,7 @@
   border-width: 28px !important;
   border-color: transparent !important;
   border-radius: 0 !important;
-  border-image-source: var(--ui-frame-url) !important;
+  border-image-source: url('./cadre-bois.webp') !important;
   border-image-slice: 112 fill !important;
   border-image-repeat: stretch !important;
   box-shadow: none !important;

@@ -439,7 +439,7 @@ img.s1-layer {
   border-style: solid;
   border-width: 28px;
   border-color: transparent;
-  border-image-source: var(--ui-frame-url);
+  border-image-source: url('./cadre-bois.webp');
   border-image-slice: 112 fill;
   border-image-repeat: stretch;
   background: none;
@@ -458,7 +458,7 @@ img.s1-layer {
 .s1-panel.is-bare {
   padding: 0;
   border: 0;
-  border-image: none;
+  border-image-source: none;
   background: transparent;
   box-shadow: none;
   filter: none;
