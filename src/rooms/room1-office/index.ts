@@ -79,8 +79,8 @@ function createRoom1(): RoomModule {
     root.innerHTML = `
       <div class="s1-scene is-candlelit" data-slot="scene">
         <img class="s1-bg" src="${asset('salle1/salle1_fond.webp')}" alt="L'office de service">
-        <button type="button" class="s1-bon" ${towelMoved ? '' : 'hidden'} aria-label="Bon de réception" style="left:${torchon.x - 0.5}%;top:${torchon.y + 6}%;width:${torchon.w + 1}%">
-          Banquet du soir<br>${BANQUET_ORDER_SPICES.join('<br>')}
+        <button type="button" class="s1-bon" ${towelMoved ? '' : 'hidden'} aria-label="Bon de réception" style="left:${torchon.x + 1.2}%;top:${torchon.y + 6}%;width:4.4%">
+          <img src="${asset('salle1/salle1_obj_bon.webp')}" alt="" draggable="false">
         </button>
         <button type="button" class="s1-doorway${doorOpen ? ' is-open' : ''}" data-slot="doorway" aria-label="Passer la porte" tabindex="${doorOpen ? '0' : '-1'}" style="${boxStyle(ROOM1_LAYOUT.salle1_obj_porte)};-webkit-mask-image:url('${asset('salle1/salle1_obj_porte.webp')}');mask-image:url('${asset('salle1/salle1_obj_porte.webp')}')"></button>
         <div class="s1-door-stage" style="${boxStyle(ROOM1_LAYOUT.salle1_obj_porte)}">
@@ -263,9 +263,18 @@ function createRoom1(): RoomModule {
     });
 
     listen(scene.querySelector<HTMLElement>('.s1-bon')!, 'click', () => {
-      openZoom(
-        `<div class="s1-bon-zoom"><strong>Bon de réception</strong><br>Pour le banquet du soir<br><br>${BANQUET_ORDER_SPICES.join('<br>')}</div>`,
-      );
+      openZoom(`
+        <div class="s1-bon-zoom">
+          <img class="s1-bon-sheet" src="${asset('salle1/salle1_ui_bon-grand.webp')}" alt="" draggable="false">
+          <div class="s1-bon-copy">
+            <h3 class="s1-bon-title">Bon de réception</h3>
+            <p class="s1-bon-sub">Pour le banquet du soir</p>
+            <ul class="s1-bon-list">
+              ${BANQUET_ORDER_SPICES.map((spice) => `<li>${spice}</li>`).join('')}
+            </ul>
+          </div>
+        </div>
+      `);
       hud.notify('Trois épices pour le banquet : cannelle, girofle, gingembre.');
     });
 
