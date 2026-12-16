@@ -922,9 +922,10 @@ function createRoom5(): RoomModule {
     }
 
     const onTunnelWheel = (e: WheelEvent): void => {
-      if (phase !== 'tunnel' || hud.isAnyOverlayOpen()) return;
+      if (phase !== 'tunnel' || hud.isAnyOverlayOpen() || e.deltaY === 0) return;
       e.preventDefault();
-      stepTunnel(e.deltaY > 0 ? 0.07 : -0.07);
+      const step = Math.max(-0.08, Math.min(0.08, e.deltaY * 0.0007));
+      stepTunnel(step);
     };
     tunnelEl.addEventListener('wheel', onTunnelWheel, { passive: false });
     cleanups.push(() => tunnelEl.removeEventListener('wheel', onTunnelWheel));
