@@ -177,14 +177,16 @@
  * ============================================================================ */
 .ui-card {
   position: relative;
-  padding: 20px 24px;
-  border-radius: var(--ui-radius-md);
-  background: linear-gradient(180deg, rgba(46, 51, 60, 0.96), rgba(24, 27, 34, 0.98));
-  border: 2px solid var(--ui-gold-deep);
-  box-shadow:
-    inset 0 0 0 1px rgba(229, 177, 58, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    var(--ui-shadow-modal);
+  padding: 6px 10px;
+  border-style: solid;
+  border-width: 28px;
+  border-color: transparent;
+  border-image-source: var(--ui-frame-url);
+  border-image-slice: 112 fill;
+  border-image-repeat: stretch;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.86));
   color: var(--ui-text);
   font-family: var(--font-ui-body);
 }
@@ -237,12 +239,17 @@
 
 /* Harmonisation directe de la carte d'inspection d'objet hors-RP dans la bourse */
 .pouch-inspect-object {
-  background: linear-gradient(180deg, rgba(46, 51, 60, 0.97), rgba(22, 26, 33, 0.98)) !important;
-  border: 2px solid var(--ui-gold-deep) !important;
-  border-radius: var(--ui-radius-md) !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(229, 177, 58, 0.28),
-    var(--ui-shadow-modal) !important;
+  padding: 10px 14px !important;
+  background: none !important;
+  border-style: solid !important;
+  border-width: 28px !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--ui-frame-url) !important;
+  border-image-slice: 112 fill !important;
+  border-image-repeat: stretch !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.86));
   color: var(--ui-text) !important;
 }
 

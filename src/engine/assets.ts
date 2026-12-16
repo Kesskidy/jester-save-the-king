@@ -37,6 +37,9 @@ export function ensureGameFonts(): void {
       font-display: swap;
       src: url('${asset('common/fonts/bad-script.woff2')}') format('woff2');
     }
+    :root {
+      --ui-frame-url: url('${asset('common/common_ui_cadre-bois.webp')}');
+    }
   `;
   document.head.appendChild(style);
 }
