@@ -7,7 +7,7 @@ export const HINT_COSTS = [0, 20, 40] as const;
 
 export const RAT_HINTS_BANK: Readonly<Record<HintKey, readonly [string, string, string]>> = {
   room1: [
-    'Regarde les dates sur les papiers, et jette un œil à la tige de fer près de l’âtre.',
+    'Fouille un peu derrière le torchon, et jette un œil à la tige de fer près de l’âtre.',
     'Le bon du banquet est caché derrière le torchon. Ouvre le coffret pour le crochet, puis assemble-le avec la tige dans ta bourse.',
     'Associe chaque épice du bon (cannelle, girofle, gingembre) au symbole sous le couvercle de son bocal pour régler les 3 bagues.',
   ],
