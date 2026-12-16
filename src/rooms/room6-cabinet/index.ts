@@ -141,11 +141,14 @@ function createRoom6(): RoomModule {
       zoom.innerHTML = '';
     }
 
-    function openZoom(html: string, wide = false, cls = ''): void {
+    function openZoom(html: string, wide = false, cls = '', showClose = true): void {
       closeZoom();
-      zoom.innerHTML = `<div class="s1-panel${wide ? ' is-wide' : ''}${cls ? ` ${cls}` : ''}">${html}<button type="button" class="lab-btn s1-close" aria-label="Fermer">${cls ? '×' : 'Fermer'}</button></div>`;
+      const closeHtml = showClose
+        ? `<button type="button" class="lab-btn s1-close" aria-label="Fermer">${cls ? '×' : 'Fermer'}</button>`
+        : '';
+      zoom.innerHTML = `<div class="s1-panel${wide ? ' is-wide' : ''}${cls ? ` ${cls}` : ''}">${html}${closeHtml}</div>`;
       zoom.hidden = false;
-      zoom.querySelector<HTMLElement>('.s1-close')!.addEventListener('click', closeZoom);
+      zoom.querySelector<HTMLElement>('.s1-close')?.addEventListener('click', closeZoom);
     }
 
     listen(zoom, 'click', (e) => {
@@ -161,7 +164,16 @@ function createRoom6(): RoomModule {
     });
 
     listen(hot('decret'), 'click', () => {
-      openZoom(`<div class="s6-doc">${DECREE_HTML}</div>`);
+      openZoom(
+        `<div class="s6-decree-zoom">
+          <img class="s6-decree-sheet" src="${asset('salle6/salle6_ui_decret-grand.webp')}" alt="" draggable="false">
+          <div class="s6-decree-copy">${DECREE_HTML}</div>
+        </div>`,
+        false,
+        '',
+        false,
+      );
+      ctx.audio.playSfx('r06-parchment');
       store.addNotebookEntry('decret-royal');
       hud.notify('Un audit demain matin… voilà pourquoi le Chambellan devait faire taire le Roi ce soir.');
     });
