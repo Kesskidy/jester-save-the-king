@@ -279,7 +279,7 @@ export function createUiKitDemo(): LabDemo {
     // Exemple d'outil contextuel de salle (Roue de déchiffrement Salle 4) monté dans le dock bas-gauche
     const wheelHudBtn = document.createElement('button');
     wheelHudBtn.type = 'button';
-    wheelHudBtn.className = 's4-wheel-hud-btn is-ready';
+    wheelHudBtn.className = 's4-wheel-hud-btn';
     wheelHudBtn.setAttribute('data-action', 'demo-wheel');
     wheelHudBtn.setAttribute('aria-label', 'Roue de déchiffrement (outil Salle 4)');
     wheelHudBtn.title = 'Roue de déchiffrement (Salle 4) — alignée dans le dock après le carnet';

@@ -1691,10 +1691,6 @@ img.s1-layer {
   filter: drop-shadow(0 0 12px rgba(244, 185, 66, 0.92));
 }
 
-.s4-wheel-hud-btn.is-ready {
-  filter: drop-shadow(0 0 11px rgba(255, 224, 102, 0.9));
-}
-
 .s4-btn-locked:disabled {
   opacity: 0.58;
   cursor: not-allowed;
