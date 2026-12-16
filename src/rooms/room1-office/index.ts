@@ -220,28 +220,17 @@ function createRoom1(): RoomModule {
       );
     });
 
-    // 2. Flacon vide (preuve obligatoire + poinçon ☾ III)
+    // 2. Flacon vide (preuve obligatoire + poinçon ☾ III) -> ramassage direct dans la bourse
     listen(hot('salle1_obj_flacon'), 'click', () => {
       if (vialTaken) return;
-      const panel = openZoom(`
-        <div class="s1-vial">
-          <img src="${asset('salle1/salle1_obj_flacon.webp')}" alt="Le flacon vide, retourné">
-          <p>Le flacon est vide, mais une odeur âcre traîne encore au fond.<br>Gravé sur le verre, un poinçon : <b class="s1-hallmark">☾ III</b><br><small>un croissant de lune et le chiffre trois.</small></p>
-        </div>
-        <button type="button" class="lab-btn is-primary" data-slot="take-vial">Prendre le flacon</button>`);
-      hud.notify('Un poinçon sous le flacon : un croissant de lune et le chiffre III.');
-      panel.querySelector<HTMLElement>('[data-slot="take-vial"]')!.addEventListener('click', () => {
-        if (vialTaken) return;
-        vialTaken = true;
-        const vialRect = panel.querySelector('img')?.getBoundingClientRect() ?? hot('salle1_obj_flacon').getBoundingClientRect();
-        store.setFlag('room1.vialTaken', true);
-        store.addNotebookEntry('poincon-iii');
-        hot('salle1_obj_flacon').hidden = true;
-        closeZoom();
-        ctx.audio.playSfx('ramasser');
-        hud.pouch.flyToPouch({ fromEl: vialRect, entryId: 'flacon-vide' });
-        hud.notify('Flacon vide rangé dans ta bourse (preuve). Tu pourras y réexaminer le poinçon ☾ III à tout moment.', 'ok');
-      });
+      vialTaken = true;
+      const vialBtn = hot('salle1_obj_flacon');
+      const vialRect = vialBtn.getBoundingClientRect();
+      store.setFlag('room1.vialTaken', true);
+      store.addNotebookEntry('poincon-iii');
+      vialBtn.hidden = true;
+      ctx.audio.playSfx('ramasser');
+      hud.pouch.flyToPouch({ fromEl: vialRect, entryId: 'flacon-vide' });
     });
 
     // 3. Torchon & bon de réception
