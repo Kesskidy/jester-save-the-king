@@ -496,11 +496,11 @@ function createRoom1(): RoomModule {
       if (!inv.includes('tige-crochet')) {
         shake(hot('salle1_obj_porte'));
         if (inv.includes('tige-fer') && inv.includes('crochet')) {
-          hud.notify('Tu as la tige et le crochet ! Ouvre ta bourse et glisse-les dans ta main pour les assembler.', 'err');
+          hud.notify('Je crois que tu as déjà tout dans ta bourse ! Assemble la tige et le crochet dans ta main.', 'err');
         } else if (inv.includes('tige-fer') || inv.includes('crochet')) {
-          hud.notify('Fermée. Il te manque encore une pièce pour bricoler un crochet assez long…', 'err');
+          hud.notify('Hmm… il te manque encore un bout pour attraper cette clé.', 'err');
         } else {
-          hud.notify('Fermée. Par la serrure, on voit la clé côté couloir. Il faudrait quelque chose de long avec un crochet.', 'err');
+          hud.notify('La clé est juste de l’autre côté… avec quelque chose de long et crochu, on l’aurait !', 'err');
         }
         return;
       }
@@ -547,7 +547,7 @@ function createRoom1(): RoomModule {
       if (leaving) return;
       // Anti-softlock : le flacon vide (preuve) est requis en S4 et S7
       if (!store.get().evidence.includes('flacon-vide')) {
-        hud.notify('N’oublie pas d’examiner et ramasser le flacon vide au sol avant de sortir !', 'err', 5200);
+        hud.notify('Psst ! N’oublie pas ce petit flacon vide par terre avant de filer…', 'err', 5200);
         play(hot('salle1_obj_flacon'), { scale: [1, 1.16, 1], duration: 480 });
         return;
       }

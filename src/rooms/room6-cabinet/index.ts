@@ -385,7 +385,7 @@ function createRoom6(): RoomModule {
       const left = coinsIn('left');
       const right = coinsIn('right');
       if (!left.length && !right.length) {
-        hud.notify('Pose des pièces sur les plateaux avant de peser.');
+        hud.notify('Pose d’abord quelques pièces sur les plateaux pour voir de quel côté ça penche.');
         return;
       }
       weighingsLeft -= 1;

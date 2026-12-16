@@ -791,7 +791,7 @@ function createRoom3(): RoomModule {
     function handleCheck(): void {
       if (solved) return;
       if (slots.some((s) => s === null)) {
-        hud.notify('Accroche 4 blasons sur les places 1 à 4 avant d’actionner le levier.', 'err');
+        hud.notify('Je crois que les blasons ne sont pas encore dans le bon ordre…', 'err');
         return;
       }
 
@@ -954,7 +954,7 @@ function createRoom3(): RoomModule {
         hud.notify('Coffre ouvert ! Récupère la Manivelle, la Clé des cachots et le Registre des rondes.', 'ok');
       } else {
         for (const s of sealChains) sealChainsRenderer?.impulse(s.id, (Math.random() - 0.5) * 180, 90);
-        hud.notify('Pas de serrure… Le coffre est scellé par ces 4 chaînes reliées aux blasons.');
+        hud.notify('Ce coffre n’a pas de serrure, mais ces quatre chaînes doivent bien répondre aux blasons…');
       }
     });
 
@@ -996,11 +996,11 @@ function createRoom3(): RoomModule {
       }
       const s = store.get();
       if (!s.inventory.includes('cle-cachots')) {
-        hud.notify('Une lourde grille ferme l’escalier des cachots. Il te faut la clé du Connétable.', 'err');
+        hud.notify('Je crois qu’il te manque quelque chose pour ouvrir ce passage vers les cachots…', 'err');
         return;
       }
       if (!s.evidence.includes('registre-rondes') || !s.inventory.includes('manivelle')) {
-        hud.notify('N’oublie pas de tout prendre dans le coffre ouvert avant de descendre aux cachots !', 'err');
+        hud.notify('Hé ! On dirait que tu as laissé des affaires dans le coffre ouvert !', 'err');
         return;
       }
       doorUnlocked = true;
@@ -1008,7 +1008,7 @@ function createRoom3(): RoomModule {
       store.consumeItem('cle-cachots');
       hud.pouch.jigglePouch('out');
       ctx.audio.playSfx('cadenas');
-      hud.notify('La clé des cachots déverrouille la grille…', 'ok', 1400);
+      hud.notify('La clé des cachots ouvre le passage…', 'ok', 1400);
       void ctx.goTo('room4', { kind: 'fade' });
     });
 
@@ -1126,7 +1126,7 @@ function createRoom3(): RoomModule {
     });
 
     if (doorUnlocked) {
-      hud.notify('La grille des cachots est ouverte. Emprunte l’arche en pierre à droite.');
+      hud.notify('Le passage vers les cachots est ouvert par l’arche à droite.');
     } else if (solved) {
       hud.notify('Les chaînes sont tombées ! Récupère le contenu du coffre et ouvre l’arche à droite.');
     } else {

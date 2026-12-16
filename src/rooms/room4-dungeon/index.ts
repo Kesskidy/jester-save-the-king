@@ -375,7 +375,7 @@ function createRoom4(): RoomModule {
       if (phase === 'show') return;
       play(barrelGroup, { rotate: [0, -3, 2, -0.8, 0], x: [0, -2, 1.5, 0], duration: 320, ease: 'inOutSine' });
       if (wheelDropped) {
-        hud.notify('Il n’y a plus rien caché derrière le tonneau.');
+        hud.notify('Il n’y a plus rien derrière ce vieux tonneau.');
         return;
       }
       wheelDropped = true;
@@ -1134,7 +1134,7 @@ function createRoom4(): RoomModule {
     exitStairsBtn.addEventListener('click', () => {
       if (phase === 'show') return;
       if (!riddleLearned) {
-        hud.notify('Ne pars pas sans avoir déchiffré le message secret de l’Apothicaire !', 'err');
+        hud.notify('Chut… on ne devrait pas filer sans avoir percé le secret de ce pauvre Apothicaire.', 'err');
         return;
       }
       void ctx.goTo('room5', { kind: 'fade' });
