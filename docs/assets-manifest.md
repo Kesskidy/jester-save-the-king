@@ -110,8 +110,10 @@
 - `salle5_fond_boyau-couche1.webp` … `salle5_fond_boyau-couche3.webp` *(perspective CSS)*
 - `salle5_obj_lambeau-bleu.webp` *(preuve)*
 - `salle5_obj_livre-comptes.webp` *(couvert de poudre d'or, preuve)*
-- `salle5_obj_tenture.webp`
-- `salle5_fx_poussiere.webp` *(double visuel du mur creux)*
+- `salle5_obj_tenture-barre.webp`, `salle5_obj_tenture-gauche.webp`, `salle5_obj_tenture-droite.webp` *(fond du boyau : barre + deux rideaux séparés ; le droit est le gauche en miroir. Remplace `salle5_obj_tenture.webp`)*
+- `salle5_fx_poussiere-1..3.webp` *(nuages de poussière détourés : effondrement de la niche)*
+- `salle5_fx_eclat-1..6.webp` *(éclats de pierre détourés qui tombent de la niche)*
+- `salle5_obj_niche-effondree.webp` *(même cadrage que `salle5_ui_niche-mecanisme`, brèche transparente sur le boyau)*
 - `salle5_sfx_frappe-plein.webm` / `.mp3`
 - `salle5_sfx_frappe-creux.webm` / `.mp3` *(doublé par `salle5_fx_poussiere`)*
 - `salle5_sfx_grincement.webm` / `.mp3` / `salle5_sfx_tremblement.webm` / `.mp3`
@@ -130,6 +132,7 @@
 - `salle6_obj_flacon-2.webp` *(pièce à conviction, bonus)*
 - `salle6_obj_ordre-requisition.webp` *(preuve)*
 - `salle6_perso_chambellan-dos.svg` / `salle6_perso_chambellan-profil.svg` *(sortie animée, cape bleu roi déchirée ; vectorisés depuis le model sheet)*
+  - Profil découpé pour la marche (même cadre 780×1980) : `salle6_perso_chambellan-profil-corps.svg` (sans jambes), `-profil-cuisse.svg` (pivot hanche 455,1292), `-profil-mollet.svg` (mollet + botte, pivot genou 455,1570). Le profil complet a été refait avec deux jambes distinctes.
 - Dessinés en CSS, sans fichier : les 8 pièces, les 3 empreintes du coffret, la plaque `VII · IV · IX` et le cadran 0-9.
 - `salle6_sfx_pieces.webm` / `.mp3` — Pièces tombant sur la balance *(à livrer)*
 

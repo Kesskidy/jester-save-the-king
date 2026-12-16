@@ -2343,6 +2343,28 @@ img.s1-layer {
   z-index: 0;
 }
 
+/* Fond effondré : plus de cavité ni d'ombre, la brèche transparente laisse voir le boyau */
+.s5-king-niche.is-collapsed {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.s5-king-niche.is-collapsed::before,
+.s5-king-niche.is-collapsed .s5-niche-cavity {
+  display: none;
+}
+
+.s5-stone-chunk,
+.s5-dust-cloud {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+}
+
+.s5-stone-chunk {
+  filter: drop-shadow(2px 4px 4px rgba(0, 0, 0, 0.6));
+}
+
 .s5-king-niche[hidden] {
   display: none;
 }
@@ -2690,6 +2712,30 @@ img.s1-layer {
   overflow: hidden;
 }
 
+/* Traversée de la niche : le mur de la galerie (percé) passe devant le boyau pendant que la caméra avance */
+.s5-stage.is-pushing .s5-gallery {
+  z-index: 2;
+  will-change: transform;
+}
+
+.s5-stage.is-pushing .s5-tunnel {
+  z-index: 1;
+}
+
+.s5-stage.is-pushing .s5-tunnel-nav {
+  visibility: hidden;
+}
+
+/* Obscurité du boyau vu depuis la galerie (opacité pilotée pendant la traversée de la niche) */
+.s5-tunnel-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: #050304;
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Boyau en perspective : chaque arche est un calque plein cadre (débord de 4 % pour la parallaxe du regard), mis à l'échelle depuis le centre */
 .s5-arch {
   position: absolute;
@@ -2752,38 +2798,45 @@ img.s1-layer {
   inset: auto;
 }
 
-/* Tenture accrochée devant l'ouverture : tringle fixe + deux pans qui se ramassent contre les montants */
+/* Tenture accrochée devant l'ouverture : barre fixe + deux rideaux qui se ramassent contre les montants
+   (barre de la largeur du bloc, rideaux de 49 % chacun qui se chevauchent au milieu et descendent jusqu'au seuil) */
 .s5-curtain {
   position: absolute;
-  left: 24.5%;
-  top: 13.5%;
-  width: 51%;
-  aspect-ratio: 1280 / 927;
+  left: 24%;
+  top: 15.5%;
+  width: 52%;
+  height: 71%;
   touch-action: none;
   filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.7));
 }
 
 .s5-curtain img {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  height: auto;
   display: block;
   pointer-events: none;
 }
 
+/* la barre est derrière les rideaux : elle se voit à travers les anneaux, qui passent devant */
 .s5-curtain-rod {
-  clip-path: inset(0 0 91% 0);
+  left: 0;
+  width: 100%;
 }
 
+.s5-curtain-half {
+  width: 49%;
+}
+
+/* chaque rideau se ramasse vers son montant, accroché par ses anneaux */
 .s5-curtain-half.is-left {
-  clip-path: inset(0 50% 0 0);
-  transform-origin: 4% 4%;
+  left: 1.5%;
+  transform-origin: 0% 2%;
 }
 
 .s5-curtain-half.is-right {
-  clip-path: inset(0 0 0 50%);
-  transform-origin: 96% 4%;
+  right: 1.5%;
+  transform-origin: 100% 2%;
 }
 
 .s5-curtain.is-interactive {
@@ -2952,15 +3005,6 @@ img.s1-layer {
   display: none;
 }
 
-.s5-fade {
-  position: absolute;
-  inset: 0;
-  z-index: 90;
-  background: #070605;
-  opacity: 0;
-  pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
 
   .s5-portrait,
@@ -2970,15 +3014,7 @@ img.s1-layer {
   }
 }
 
-/* Salle 6 : cabinet du Chambellan (tenture, audit à la balance, coffret, sortie du Chambellan) */
-.s6-curtain { position: absolute; inset: 0; z-index: 15; cursor: grab; touch-action: none; display: grid; place-items: end center;
-  background: #140708; }
-.s6-curtain:active { cursor: grabbing; }
-.s6-curtain:focus-visible { outline: 3px solid #f4b942; outline-offset: -3px; }
-.s6-curtain[hidden] { display: none; }
-.s6-curtain-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.s6-curtain .s4-ph { place-items: start; background: none; border: 0; color: #f0e0b866; }
-.s6-curtain-tip { position: relative; margin-bottom: 6%; padding: 8px 16px; border-radius: 20px; background: #000a; color: #f0e0b8; font: 700 clamp(13px, 1.6cqw, 20px) Georgia, serif; pointer-events: none; }
+/* Salle 6 : cabinet du Chambellan (décret, trébuchet, coffret, sortie du Chambellan) ; la tenture est en fin de salle 5 */
 /* bord droit (inset 1,5 %) calé sur le trait noir du montant droit de l'arche (x ≈ 596/1920) : le Chambellan disparaît derrière */
 .s6-passage { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; border-radius: 50% 50% 0 0 / 22% 22% 0 0; clip-path: inset(0 1.5% 0 0); }
 .s6-chamberlain { position: absolute; bottom: 2%; left: 25%; height: 70%; aspect-ratio: 940 / 1960; opacity: 0; transform-origin: 50% 100%; }
@@ -2989,10 +3025,10 @@ img.s1-layer {
 .s6-ch-side { height: 101.02%; aspect-ratio: 780 / 1980; left: 50%; translate: -61.5% 0; opacity: 0; }
 .s6-chamberlain img { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 100%; }
 /* profil : jambes sous l'ourlet de la tunique (y > 1290/1980), coupées en arrière / avant à x = 466 ; pivot à la hanche */
-.s6-ch-side-back { clip-path: inset(65.15% 40.26% 0 46.15%); }
-.s6-ch-side-front { clip-path: inset(65.15% 10.26% 0 59.74%); }
-.s6-ch-side .s6-ch-side-back, .s6-ch-side .s6-ch-side-front { transform-origin: 59.74% 64.6%; }
-.s6-ch-side-body { clip-path: polygon(0 0, 100% 0, 100% 100%, 89.74% 100%, 89.74% 65.15%, 46.15% 65.15%, 46.15% 100%, 0 100%); }
+/* profil en pièces (même cadre 780×1980) : jambe = cuisse pivotant à la hanche (455, 1292) + mollet/botte pivotant au genou (455, 1570) */
+.s6-ch-leg { position: absolute; inset: 0; transform-origin: 58.33% 65.25%; }
+.s6-ch-leg.is-back { filter: brightness(0.75); }
+.s6-chamberlain .s6-ch-shin { transform-origin: 58.33% 79.29%; }
 .s6-ch-leg-l { clip-path: inset(90.41% 49.15% 0 23.4%); }
 .s6-ch-leg-r { clip-path: inset(90.41% 25.53% 0 50.85%); }
 .s6-ch-body { clip-path: polygon(0 0, 100% 0, 100% 100%, 74.47% 100%, 74.47% 90.41%, 23.4% 90.41%, 23.4% 100%, 0 100%); }

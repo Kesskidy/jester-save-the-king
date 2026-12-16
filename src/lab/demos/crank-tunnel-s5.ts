@@ -6,7 +6,7 @@ import type { LabDemo } from '../../engine/types';
 import { stepPortraitSequence, type PortraitId } from '../../puzzles/portraits';
 import { ROOM6_LAYOUT } from './room6-data';
 
-type Room5Phase = 'gallery' | 'tunnel';
+type Room5Phase = 'gallery' | 'push' | 'tunnel';
 
 interface PortraitSpec {
   id: PortraitId;
@@ -71,11 +71,17 @@ const GALLERY_BG_SRC = asset('salle5/salle5_fond_galerie.webp');
 const GALLERY_FG_SRC = asset('salle5/salle5_fg_piliers.webp');
 const PORTRAIT_BACK_SRC = asset('salle5/salle5_obj_portrait-dos.webp');
 const NICHE_ZOOM_SRC = asset('salle5/salle5_ui_niche-mecanisme.webp');
+// même cadrage que la niche-mécanisme, fond percé (brèche transparente) : remplace la cavité quand le mur s'effondre
+const NICHE_COLLAPSED_SRC = asset('salle5/salle5_obj_niche-effondree.webp');
+const STONE_CHUNK_SRCS = [1, 2, 3, 4, 5, 6].map((i) => asset(`salle5/salle5_fx_eclat-${i}.webp`));
+const DUST_CLOUD_SRCS = [1, 2, 3].map((i) => asset(`salle5/salle5_fx_poussiere-${i}.webp`));
 const GEAR_SRC = asset('salle5/salle5_obj_engrenage.webp');
 const CRANK_ITEM_SRC = asset('salle3/salle3_obj_manivelle.webp');
 const CRANK_TOP_SRC = asset('salle5/salle5_obj_manivelle-top.webp');
 const TUNNEL_ARCH_SRC = asset('salle5/salle5_obj_arche-boyau.webp');
-const CURTAIN_SRC = asset('salle5/salle5_obj_tenture.webp');
+const CURTAIN_ROD_SRC = asset('salle5/salle5_obj_tenture-barre.webp');
+const CURTAIN_LEFT_SRC = asset('salle5/salle5_obj_tenture-gauche.webp');
+const CURTAIN_RIGHT_SRC = asset('salle5/salle5_obj_tenture-droite.webp');
 const CLOTH_SRC = asset('salle5/salle5_obj_lambeau-bleu.webp');
 const LEDGER_SRC = asset('salle5/salle5_obj_livre-comptes.webp');
 const S6_BG_SRC = asset('salle6/salle6_fond.webp');
@@ -102,6 +108,7 @@ const S6_PROPS = [
   ['registre', 'salle6_obj_registre-balance'],
   ['coffret', 'salle6_obj_coffret'],
 ] as const;
+const WALL_DEPTH = 0.08; // le mur de la galerie, juste devant la première arche (trou de la niche ≈ 10 % de l'écran)
 const CLOTH_ARCH = 1;
 const LEDGER_ARCH = 3;
 
@@ -165,6 +172,8 @@ export function createCrankTunnelS5Demo(): LabDemo {
     let look = 0;
     let lookTarget = 0;
     let bobAmp = 0;
+    let vpX = 0; // décalage du point de fuite du boyau (px), non nul seulement pendant la traversée de la niche
+    let vpY = 0;
 
     // Parallaxe horizontale très douce (0 = bord gauche bloqué, 0.5 = centre, 1 = bord droit bloqué)
     let panCurrent = 0.5;
@@ -267,6 +276,7 @@ export function createCrankTunnelS5Demo(): LabDemo {
 
           <!-- ===== PHASE 2 : BOYAU SECRET EN PERSPECTIVE 3D ===== -->
           <div class="s5-tunnel" data-slot="tunnel" hidden>
+            <div class="s5-tunnel-shade" data-slot="tunnel-shade" aria-hidden="true"></div>
             <!-- Arches posées à des profondeurs croissantes ; la plus proche au-dessus. La dernière porte la tenture, la Salle 6 derrière. -->
             ${Array.from({ length: ARCH_COUNT }, (_, k) => {
               const last = k === ARCH_COUNT - 1;
@@ -297,9 +307,10 @@ export function createCrankTunnelS5Demo(): LabDemo {
                 ${last
                   ? `<div class="s5-curtain" data-slot="curtain" role="button" tabindex="-1"
                           aria-label="Tenture brodée : glisse-la de côté pour l’écarter (ou Entrée)">
-                       <img class="s5-curtain-rod" src="${CURTAIN_SRC}" alt="" draggable="false" />
-                       <img class="s5-curtain-half is-left" data-slot="curtain-l" src="${CURTAIN_SRC}" alt="" draggable="false" />
-                       <img class="s5-curtain-half is-right" data-slot="curtain-r" src="${CURTAIN_SRC}" alt="" draggable="false" />
+                       <!-- barre d'abord : les anneaux des rideaux passent devant -->
+                       <img class="s5-curtain-rod" src="${CURTAIN_ROD_SRC}" alt="" draggable="false" />
+                       <img class="s5-curtain-half is-left" data-slot="curtain-l" src="${CURTAIN_LEFT_SRC}" alt="" draggable="false" />
+                       <img class="s5-curtain-half is-right" data-slot="curtain-r" src="${CURTAIN_RIGHT_SRC}" alt="" draggable="false" />
                      </div>
                      <button type="button" class="s5-enter" data-action="enter-s6" hidden
                              aria-label="Entrer dans le cabinet du Chambellan (Salle 6)"><span>Entrer dans le cabinet</span></button>`
@@ -320,7 +331,6 @@ export function createCrankTunnelS5Demo(): LabDemo {
           </div>
 
           <img class="s5-flying-item" data-slot="flying-item" alt="" draggable="false" hidden />
-          <div class="s5-fade" data-slot="fade" aria-hidden="true"></div>
         </div>
       </div>
       <div class="lab-status" data-slot="status">
@@ -336,6 +346,10 @@ export function createCrankTunnelS5Demo(): LabDemo {
     const wallHitEl = $('wall-hit');
     const fxLayerEl = $('fx-layer');
     const kingNicheEl = $('king-niche');
+    // l'effondrement se joue d'un coup : images prêtes avant que la manivelle ne soit tournée
+    [NICHE_COLLAPSED_SRC, ...STONE_CHUNK_SRCS, ...DUST_CLOUD_SRCS].forEach((src) => {
+      new Image().src = src;
+    });
     const nicheCavityEl = $('niche-cavity');
     const kingDoorEl = $('king-door');
     const gearModalEl = $('gear-modal');
@@ -351,6 +365,7 @@ export function createCrankTunnelS5Demo(): LabDemo {
     const gearSparkEl = $('gear-spark');
     const tunnelEl = $('tunnel');
     const curtainEl = $('curtain');
+    const tunnelShadeEl = $('tunnel-shade');
     const curtainLEl = $('curtain-l');
     const curtainREl = $('curtain-r');
     const beyondArtEl = $('beyond-art');
@@ -360,7 +375,6 @@ export function createCrankTunnelS5Demo(): LabDemo {
     const pouchHudEl = $('pouch-hud');
     const pouchDotEl = $('pouch-dot');
     const flyingItemEl = $<HTMLImageElement>('flying-item');
-    const fadeEl = $('fade');
     const statusEl = $('status');
     const archEls = Array.from(root.querySelectorAll<HTMLElement>('[data-arch]'));
     const itemEls = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-arch-item]'));
@@ -714,15 +728,28 @@ export function createCrankTunnelS5Demo(): LabDemo {
       });
     }
 
+    /**
+     * Fin de l'énigme : le fond de la niche s'effondre, puis la caméra « traverse » la niche du Roi.
+     * Le mur de la galerie est traité comme un calque de la même perspective que les arches (profondeur WALL_DEPTH) :
+     * quand son trou remplit l'écran, la caméra est exactement au départ du boyau (cam = 0), sans coupure.
+     */
     function enterTunnelScene(instant = false): void {
       crankSolved = true;
       crankZoomOpen = false;
       gearModalEl.hidden = true;
-      phase = 'tunnel';
 
-      const switchToTunnel = (): void => {
+      const startTunnel = (): void => {
+        phase = 'tunnel';
         galleryEl.hidden = true;
+        galleryEl.style.transform = '';
+        stageEl.classList.remove('is-pushing');
         tunnelEl.hidden = false;
+        tunnelShadeEl.style.opacity = '0';
+        vpX = 0;
+        vpY = 0;
+        cam = 0;
+        tunnelProgress = 0;
+        tunnelTarget = 0;
         renderTunnel();
         setStatus(
           'Le passage secret s’est ouvert ! Scrolle (molette ou flèches ↑/↓) pour avancer dans le boyau et récupère les 2 preuves.',
@@ -731,34 +758,145 @@ export function createCrankTunnelS5Demo(): LabDemo {
       };
 
       if (instant || prefersReducedMotion()) {
-        fadeEl.style.opacity = '0';
-        switchToTunnel();
+        startTunnel();
         return;
       }
 
+      phase = 'push';
+      // Le Roi bien au centre, puis on fige la galerie : c'est maintenant la caméra qui bouge
+      panCurrent = 0.5;
+      panTarget = 0.5;
+      applyGalleryPan();
+      const sr = stageEl.getBoundingClientRect();
+      const nr = kingNicheEl.getBoundingClientRect();
+      const nx = nr.left - sr.left + nr.width / 2;
+      const ny = nr.top - sr.top + nr.height / 2;
+      const cx = sr.width / 2;
+      const cy = sr.height / 2;
+      cutNicheHole();
+      galleryEl.style.transformOrigin = `${nx.toFixed(1)}px ${ny.toFixed(1)}px`;
+      stageEl.classList.add('is-pushing');
+      tunnelEl.hidden = false;
+
+      const c0 = WALL_DEPTH - 1; // caméra de départ : le mur à l'échelle 1, comme dans la galerie
+      const prog = { c: c0 };
+      const place = (): void => {
+        cam = prog.c;
+        const u = (cam - c0) / -c0; // 0 → 1 : la caméra se recentre sur la niche en avançant
+        const s = 1 / (WALL_DEPTH - cam);
+        galleryEl.style.transform = `translate3d(${((cx - nx) * u).toFixed(1)}px, ${((cy - ny) * u).toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
+        // le point de fuite du boyau reste dans l'axe du trou
+        vpX = (nx - cx) * (1 - u);
+        vpY = (ny - cy) * (1 - u);
+        // vu depuis la galerie, le boyau est noir ; il s'éclaire à mesure qu'on y entre (les yeux s'habituent)
+        tunnelShadeEl.style.opacity = (0.85 * (1 - u) ** 1.5).toFixed(3);
+        renderTunnel();
+      };
+      place();
+
+      setStatus('GRONDEMENT DE PIERRE ! Le fond de la niche s’effondre…', 'ok');
+      const crumble = window.setInterval(() => {
+        const r = kingNicheEl.getBoundingClientRect();
+        spawnDustAt(r.left + r.width * (0.15 + Math.random() * 0.7), r.top + r.height * (0.05 + Math.random() * 0.2));
+      }, 120);
+      cleanups.push(() => window.clearInterval(crumble));
+
       const tl = createTimeline();
       tl.add(stageEl, {
-        x: [0, -7, 7, -5, 5, -3, 0],
-        y: [0, 3, -3, 2, -2, 0],
-        duration: motionDuration(520),
+        x: [0, -6, 6, -4, 4, -2, 0],
+        y: [0, 3, -3, 2, -1, 0],
+        duration: 700,
         ease: 'inOutSine',
       })
+        // le fond de la niche cède : le boyau apparaît à travers la brèche
+        .call(collapseNiche, 300)
+        // le bord de la brèche finit plus étroit que l'écran : on le fond avant l'arrivée (le trou de la galerie couvre déjà tout)
+        .add(kingNicheEl, { opacity: [1, 0], duration: 700, ease: 'inQuad' }, 3000)
+        .add(panFgEl, { opacity: [1, 0], duration: 900, ease: 'inQuad' }, 1300)
         .add(
-          fadeEl,
+          prog,
           {
-            opacity: [0, 1],
-            duration: motionDuration(340),
-            ease: 'inQuad',
-            onComplete: switchToTunnel,
+            c: 0,
+            duration: 2600,
+            ease: 'inOutSine',
+            onBegin: () => {
+              window.clearInterval(crumble);
+              setStatus('Tu te glisses dans la niche…', 'ok');
+            },
+            onUpdate: place,
+            onComplete: startTunnel,
           },
-          motionDuration(340),
-        )
-        .add(fadeEl, {
-          opacity: [1, 0],
-          duration: motionDuration(420),
-          ease: 'outQuad',
-        });
+          1100,
+        );
       activeAnims.push(tl);
+    }
+
+    /** Perce le mur (l'image de la galerie seulement) à l'emplacement de la niche du Roi. */
+    /** Le fond de la niche cède : image percée, éclats de pierre qui tombent, nuages de poussière. */
+    function collapseNiche(): void {
+      kingNicheEl.style.backgroundImage = `url('${NICHE_COLLAPSED_SRC}')`;
+      kingNicheEl.classList.add('is-collapsed');
+      const sr = stageEl.getBoundingClientRect();
+      const r = kingNicheEl.getBoundingClientRect();
+      const x0 = r.left - sr.left;
+      const y0 = r.top - sr.top;
+      const spawn = (src: string, cls: string, size: number, fx: number, fy: number): HTMLImageElement => {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = '';
+        img.className = cls;
+        img.style.width = `${size.toFixed(1)}px`;
+        img.style.left = `${(x0 + r.width * fx - size / 2).toFixed(1)}px`;
+        img.style.top = `${(y0 + r.height * fy - size / 2).toFixed(1)}px`;
+        fxLayerEl.appendChild(img);
+        return img;
+      };
+      // la brèche occupe ≈ 16–84 % de la largeur et 32–72 % de la hauteur de la niche
+      DUST_CLOUD_SRCS.forEach((src, i) => {
+        const cloud = spawn(src, 's5-dust-cloud', r.width * (0.7 + i * 0.25), 0.3 + i * 0.2, 0.55 + (i % 2) * 0.12);
+        activeAnims.push(
+          animate(cloud, {
+            scale: [0.35, 1.25 + i * 0.15],
+            y: [0, -r.height * 0.08],
+            opacity: [{ from: 0, to: 0.95, duration: 140 }, { to: 0, duration: 1500, ease: 'inQuad' }],
+            delay: i * 90,
+            duration: 1640,
+            ease: 'outQuad',
+            onComplete: () => cloud.remove(),
+          }),
+        );
+      });
+      STONE_CHUNK_SRCS.forEach((src, i) => {
+        const fx = 0.22 + (i / (STONE_CHUNK_SRCS.length - 1)) * 0.56;
+        const chunk = spawn(src, 's5-stone-chunk', r.width * (0.16 + Math.random() * 0.1), fx, 0.36 + Math.random() * 0.08);
+        const spin = (Math.random() < 0.5 ? -1 : 1) * (90 + Math.random() * 220);
+        activeAnims.push(
+          animate(chunk, {
+            x: [0, (fx - 0.5) * r.width * (0.9 + Math.random() * 0.6)],
+            y: [0, r.height * (0.85 + Math.random() * 0.5)],
+            rotate: [0, spin],
+            scale: [0.8, 1.15],
+            opacity: [{ from: 1, to: 1, duration: 600 }, { to: 0, duration: 300 }],
+            delay: Math.random() * 160,
+            duration: 900,
+            ease: 'inQuad',
+            onComplete: () => chunk.remove(),
+          }),
+        );
+      });
+    }
+
+    function cutNicheHole(): void {
+      const img = panBgEl.querySelector<HTMLElement>('.s5-gal-img');
+      if (!img) return;
+      const w = img.clientWidth;
+      const h = img.clientHeight;
+      // trou un peu en retrait du cadre de pierre de la niche
+      const x = ((KING_BOX.x + KING_BOX.w * 0.06) / 100) * w;
+      const y = ((KING_BOX.y + KING_BOX.h * 0.05) / 100) * h;
+      const hw = ((KING_BOX.w * 0.88) / 100) * w;
+      const hh = ((KING_BOX.h * 0.9) / 100) * h;
+      img.style.clipPath = `path(evenodd, "M0 0H${w}V${h}H0Z M${x.toFixed(1)} ${y.toFixed(1)}h${hw.toFixed(1)}v${hh.toFixed(1)}h${(-hw).toFixed(1)}Z")`;
     }
 
     root.querySelector<HTMLButtonElement>('[data-action="open-gear"]')?.addEventListener('click', openGearZoom);
@@ -867,8 +1005,8 @@ export function createCrankTunnelS5Demo(): LabDemo {
         if (op <= 0) return;
         el.style.opacity = op.toFixed(3);
         // Parallaxe : le décalage du regard est proportionnel à l'échelle (le proche bouge plus que le lointain)
-        const x = -look * LOOK_RANGE * s * w;
-        const y = bob * s * h;
+        const x = vpX - look * LOOK_RANGE * s * w;
+        const y = vpY + bob * s * h;
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
       });
 
@@ -1055,8 +1193,7 @@ export function createCrankTunnelS5Demo(): LabDemo {
           beyondArtEl.style.transform = `scale(${prog.k.toFixed(4)})`;
         },
         onComplete: () => {
-          // Le cabinet occupe maintenant l'écran au pixel près : on passe la main à la Salle 6, tenture déjà écartée
-          sessionStorage.setItem('lab:s6-from-s5', '1');
+          // Le cabinet occupe maintenant l'écran au pixel près : on passe la main à la Salle 6
           root.dispatchEvent(new CustomEvent('lab:goto', { detail: 'cabinet-s6', bubbles: true }));
         },
       });
@@ -1097,6 +1234,28 @@ export function createCrankTunnelS5Demo(): LabDemo {
     window.addEventListener('keydown', onKeyDown);
     cleanups.push(() => window.removeEventListener('keydown', onKeyDown));
 
+    function applyGalleryPan(): void {
+      const stageW = stageEl.clientWidth;
+      const bgOverflow = Math.max(0, panBgEl.clientWidth - stageW);
+      const fgOverflow = Math.max(0, panFgEl.clientWidth - stageW);
+      // Verrouillage strict : 0 au bord gauche, -overflow au bord droit → aucun pilier coupé !
+      const bgOffset = -panCurrent * bgOverflow;
+      const fgOffset = -panCurrent * fgOverflow;
+      panBgEl.style.transform = `translate3d(${bgOffset.toFixed(1)}px, 0, 0)`;
+      panFgEl.style.transform = `translate3d(${fgOffset.toFixed(1)}px, 0, 0)`;
+
+      // Parallaxe interne des portraits enfoncés + de la cavité d'engrenages derrière le Roi
+      for (const st of portraitStates.values()) {
+        if (st.depth > 0.01) {
+          renderPortraitDepth(st);
+        }
+      }
+      if (portraitsSolved) {
+        const cavityShift = (panCurrent - 0.5) * 5;
+        nicheCavityEl.style.transform = `translate3d(${cavityShift.toFixed(1)}px, 0, 0)`;
+      }
+    }
+
     // Boucle RAF : parallaxe douce verrouillée sur les bords + effet de profondeur sur les portraits enfoncés
     let lastNow = performance.now();
     function tick(now: number): void {
@@ -1107,27 +1266,8 @@ export function createCrankTunnelS5Demo(): LabDemo {
         // Amortissement doux (3.2/s au lieu de 8/s) → glisse fluide et jamais brutale
         const panLerp = 1 - Math.exp(-3.2 * dt);
         panCurrent += (panTarget - panCurrent) * panLerp;
-
-        const stageW = stageEl.clientWidth;
-        const bgOverflow = Math.max(0, panBgEl.clientWidth - stageW);
-        const fgOverflow = Math.max(0, panFgEl.clientWidth - stageW);
-        // Verrouillage strict : 0 au bord gauche, -overflow au bord droit → aucun pilier coupé !
-        const bgOffset = -panCurrent * bgOverflow;
-        const fgOffset = -panCurrent * fgOverflow;
-        panBgEl.style.transform = `translate3d(${bgOffset.toFixed(1)}px, 0, 0)`;
-        panFgEl.style.transform = `translate3d(${fgOffset.toFixed(1)}px, 0, 0)`;
-
-        // Parallaxe interne des portraits enfoncés + de la cavité d'engrenages derrière le Roi
-        for (const st of portraitStates.values()) {
-          if (st.depth > 0.01) {
-            renderPortraitDepth(st);
-          }
-        }
-        if (portraitsSolved) {
-          const cavityShift = (panCurrent - 0.5) * 5;
-          nicheCavityEl.style.transform = `translate3d(${cavityShift.toFixed(1)}px, 0, 0)`;
-        }
-      } else {
+        applyGalleryPan();
+      } else if (phase === 'tunnel') {
         // Marche amortie : les crans de molette s'enchaînent en un pas continu
         tunnelProgress += (tunnelTarget - tunnelProgress) * (1 - Math.exp(-4 * dt));
         if (Math.abs(tunnelTarget - tunnelProgress) <= 0.0005) tunnelProgress = tunnelTarget;
