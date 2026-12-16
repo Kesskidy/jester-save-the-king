@@ -555,7 +555,7 @@ function createRoom5(): RoomModule {
     function equipCrankFromPouch(): void {
       if (crankEquipped || crankEquipping) return;
       if (!store.get().inventory.includes('manivelle')) {
-        hud.notify('Il te manque la manivelle en bronze de la salle des armes !', 'err');
+        hud.notify('Hmm… on dirait qu’il te manque une manivelle pour faire tourner ce mécanisme !', 'err');
         return;
       }
       crankEquipping = true;
@@ -996,7 +996,7 @@ function createRoom5(): RoomModule {
       if (!ev.includes('lambeau-bleu')) missing.push('le lambeau bleu roi');
       if (!ev.includes('livre-comptes')) missing.push('le livre de comptes falsifié');
       if (missing.length > 0) {
-        hud.notify(`Recule dans le boyau pour ramasser ${missing.join(' et ')} avant d’entrer dans le cabinet !`, 'err', 5400);
+        hud.notify(`Psst ! Tu devrais reculer dans le boyau pour ramasser ${missing.join(' et ')} avant d’entrer !`, 'err', 5400);
         return;
       }
 

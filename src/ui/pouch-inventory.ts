@@ -631,10 +631,8 @@ export function mountPouchInventory(
   }
 
   function refreshInspectableCursors(): void {
-    const soloPalmId = palmIds.length === 1 ? palmIds[0] : null;
     for (const [id, entry] of items) {
-      const canInspect = soloPalmId === id && isInspectableEntry(id);
-      entry.el.classList.toggle('is-inspectable', canInspect);
+      entry.el.classList.toggle('is-inspectable', isInspectableEntry(id));
     }
   }
 
@@ -936,11 +934,12 @@ export function mountPouchInventory(
         el.releasePointerCapture(e.pointerId);
       }
 
-      // Simple clic sans drag sur un objet seul dans la paume -> inspection RP
+      // Simple clic sans drag sur n'importe quel objet inspectable (sac ou paume) -> inspection RP
       if (!hasMoved) {
-        if (startedInPalm && palmIds.length === 1 && palmIds[0] === id && isInspectableEntry(id)) {
+        if (isInspectableEntry(id)) {
           openInspect(id);
-        } else if (!startedInPalm && body.zone === 'pouch') {
+        }
+        if (!startedInPalm && body.zone === 'pouch') {
           el.style.zIndex = String(nextPouchZ());
         }
         return;
@@ -975,7 +974,7 @@ export function mountPouchInventory(
     };
 
     const onItemKey = (e: KeyboardEvent): void => {
-      if ((e.key === 'Enter' || e.key === ' ') && body.zone === 'palm' && palmIds.length === 1 && isInspectableEntry(id)) {
+      if ((e.key === 'Enter' || e.key === ' ') && isInspectableEntry(id)) {
         e.preventDefault();
         openInspect(id);
       }

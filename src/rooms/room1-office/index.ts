@@ -95,7 +95,10 @@ function createRoom1(): RoomModule {
           .map((j) => layer(jarName(j), `Bocal ${j.color}`))
           .join('')}
         <div class="s1-dark" data-slot="dark" aria-hidden="true"></div>
-        <img class="s1-candle" data-slot="candle" src="${asset('salle1/salle1_obj_bougeoir.webp')}" alt="" aria-hidden="true">
+        <div class="s1-candle" data-slot="candle" aria-hidden="true">
+          <img class="s1-candle-flame" src="${asset('common/common_ui_bougie-flamme.webp')}" alt="" draggable="false">
+          <img class="s1-candle-body" src="${asset('salle1/salle1_obj_bougeoir.webp')}" alt="" draggable="false">
+        </div>
         <div class="s1-zoom" data-slot="zoom" hidden></div>
       </div>
     `;
@@ -220,28 +223,17 @@ function createRoom1(): RoomModule {
       );
     });
 
-    // 2. Flacon vide (preuve obligatoire + poinçon ☾ III)
+    // 2. Flacon vide (preuve obligatoire + poinçon ☾ III) -> ramassage direct dans la bourse
     listen(hot('salle1_obj_flacon'), 'click', () => {
       if (vialTaken) return;
-      const panel = openZoom(`
-        <div class="s1-vial">
-          <img src="${asset('salle1/salle1_obj_flacon.webp')}" alt="Le flacon vide, retourné">
-          <p>Le flacon est vide, mais une odeur âcre traîne encore au fond.<br>Gravé sur le verre, un poinçon : <b class="s1-hallmark">☾ III</b><br><small>un croissant de lune et le chiffre trois.</small></p>
-        </div>
-        <button type="button" class="lab-btn is-primary" data-slot="take-vial">Prendre le flacon</button>`);
-      hud.notify('Un poinçon sous le flacon : un croissant de lune et le chiffre III.');
-      panel.querySelector<HTMLElement>('[data-slot="take-vial"]')!.addEventListener('click', () => {
-        if (vialTaken) return;
-        vialTaken = true;
-        const vialRect = panel.querySelector('img')?.getBoundingClientRect() ?? hot('salle1_obj_flacon').getBoundingClientRect();
-        store.setFlag('room1.vialTaken', true);
-        store.addNotebookEntry('poincon-iii');
-        hot('salle1_obj_flacon').hidden = true;
-        closeZoom();
-        ctx.audio.playSfx('ramasser');
-        hud.pouch.flyToPouch({ fromEl: vialRect, entryId: 'flacon-vide' });
-        hud.notify('Flacon vide rangé dans ta bourse (preuve). Tu pourras y réexaminer le poinçon ☾ III à tout moment.', 'ok');
-      });
+      vialTaken = true;
+      const vialBtn = hot('salle1_obj_flacon');
+      const vialRect = vialBtn.getBoundingClientRect();
+      store.setFlag('room1.vialTaken', true);
+      store.addNotebookEntry('poincon-iii');
+      vialBtn.hidden = true;
+      ctx.audio.playSfx('ramasser');
+      hud.pouch.flyToPouch({ fromEl: vialRect, entryId: 'flacon-vide' });
     });
 
     // 3. Torchon & bon de réception
@@ -496,11 +488,11 @@ function createRoom1(): RoomModule {
       if (!inv.includes('tige-crochet')) {
         shake(hot('salle1_obj_porte'));
         if (inv.includes('tige-fer') && inv.includes('crochet')) {
-          hud.notify('Tu as la tige et le crochet ! Ouvre ta bourse et glisse-les dans ta main pour les assembler.', 'err');
+          hud.notify('Je crois que tu as déjà tout dans ta bourse ! Assemble la tige et le crochet dans ta main.', 'err');
         } else if (inv.includes('tige-fer') || inv.includes('crochet')) {
-          hud.notify('Fermée. Il te manque encore une pièce pour bricoler un crochet assez long…', 'err');
+          hud.notify('Hmm… il te manque encore un bout pour attraper cette clé.', 'err');
         } else {
-          hud.notify('Fermée. Par la serrure, on voit la clé côté couloir. Il faudrait quelque chose de long avec un crochet.', 'err');
+          hud.notify('La clé est juste de l’autre côté… avec quelque chose de long et crochu, on l’aurait !', 'err');
         }
         return;
       }
@@ -547,7 +539,7 @@ function createRoom1(): RoomModule {
       if (leaving) return;
       // Anti-softlock : le flacon vide (preuve) est requis en S4 et S7
       if (!store.get().evidence.includes('flacon-vide')) {
-        hud.notify('N’oublie pas d’examiner et ramasser le flacon vide au sol avant de sortir !', 'err', 5200);
+        hud.notify('Psst ! N’oublie pas ce petit flacon vide par terre avant de filer…', 'err', 5200);
         play(hot('salle1_obj_flacon'), { scale: [1, 1.16, 1], duration: 480 });
         return;
       }
