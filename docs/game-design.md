@@ -61,7 +61,7 @@ Un paramètre d'URL (par exemple `?salle=5`) permet de lancer n'importe quelle s
 | **Crâne en bois** et **chapeau de garde** | Salle 4 | Objets consommables | Assemblés en marionnette, consommés par le numéro comique. |
 | **Billet chiffré** | Salle 4 | Document / consommé | Consommé par le déchiffrement, qui inscrit la consigne des portraits dans le carnet. |
 | **Lambeau de tissu bleu roi** | Salle 5 | Preuve | Preuve contre le Chambellan au verdict (raccord sur la cape). |
-| **Livre de comptes falsifié** | Salle 5 | Preuve | Preuve contre le Chambellan au verdict (mobile) ; consulté dans le carnet pendant l'audit de la salle 6 (non consommé). |
+| **Livre de comptes falsifié** | Salle 5 | Preuve | Preuve contre le Chambellan au verdict (mobile) ; consulté dans le carnet en salle 6 (non consommé). |
 | **Sceau du Chambellan, taché d'or** | Salle 6 | Preuve | Preuve contre le Chambellan au verdict (lien poudre d'or). |
 | **Ordre de réquisition falsifié** | Salle 6 | Preuve | Disculpe le Grand Échanson au verdict. |
 | **Second flacon de belladone** | Salle 6 | Preuve (pièce à conviction) | Présenté avec le flacon vide à l'ouverture du verdict (bonus de score). |
@@ -203,30 +203,32 @@ Un paramètre d'URL (par exemple `?salle=5`) permet de lancer n'importe quelle s
 
 ---
 
-### Salle 6 — Le cabinet du Chambellan *(verbe : auditer, comparer)*
+### Salle 6 — Le cabinet du Chambellan *(verbe : peser, comparer)*
 
 - **Objectif.** Ouvrir le coffret du bureau et récupérer les dernières preuves.
-- **Mise en scène.** Le joueur écarte la **tenture** (glisser) et entre dans le cabinet. Sur le bureau trône un **décret royal** annonçant une vérification des comptes dès le lendemain matin, daté **`17 / 12`** (leurre pour les joueurs pressés qui tapent la date comme code). Un coffret est verrouillé par un **cadenas à trois chiffres**.
-- **L'audit à la balance.**
-  - Le registre déclare **quatre lignes**. **Dix quittances** de fournisseurs sont éparpillées sur le bureau : **huit sont les bonnes** et **deux sont des pièges** (mauvaise semaine, mauvais sceau de fournisseur).
-  - Le joueur glisse chaque quittance sur la ligne du registre à laquelle elle correspond, en s'aidant des sceaux et des dates. Une **balance** penche selon l'écart et les pièces manquantes tombent et s'empilent.
-  - **Écarts à trouver :**
-    - **Vins** : registre à `145` écus, quittances `80 + 58 = 138` → écart de **`7`**
-    - **Solde des gardes** : registre à `210` écus, quittances `120 + 90 = 210` → écart de **`0`** *(ligne barrée d'une rature et d'une tache d'encre, fausse piste)*
-    - **Chandelles** : registre à `64` écus, quittances `32 + 28 = 60` → écart de **`4`**
-    - **Orfèvrerie** : registre à `320` écus, quittances `195 + 116 = 311` → écart de **`9`**
-  - Le code est la suite des trois écarts non nuls dans l'ordre du registre : **`7 – 4 – 9`**.
-  - Le **livre de comptes falsifié** de la salle 5 est consulté dans le carnet, pas consommé : il reste une preuve pour le verdict.
+- **Mise en scène.** Le joueur écarte la **tenture** (glisser) et entre dans le cabinet. Sur le bureau trône un **décret royal** : le trésor sera **pesé pièce à pièce** dès le lendemain matin, et toute monnaie fourrée sera saisie. Il est daté **`17 / 12`** (leurre pour les joueurs pressés qui tapent la date comme code). Sur le bureau, un **trébuchet**, **huit pièces d'or** numérotées de `I` à `VIII`, et un **coffret à contrepoids** muni de trois empreintes de pièce et d'un **cadran de coffre-fort**.
+- **Étape A : les fausses pièces au trébuchet.**
+  - **Trois des huit pièces sont fausses** (fourrées au plomb, donc plus légères). Elles sont tirées au hasard à chaque partie.
+  - Le joueur pose des pièces sur les deux plateaux (glisser-déposer, ou clic sur la pièce puis sur le plateau) et **pèse** : le fléau penche du côté le plus lourd.
+  - Le mécanisme se bloque après **5 pesées** (voyants sur le socle). Le joueur peut alors tenter le coffret ou réinitialiser le trébuchet (5 nouvelles pesées).
+- **Étape B : le coffret à contrepoids.**
+  - Le joueur glisse **trois pièces** dans les trois empreintes rondes du coffret.
+  - **Les trois fausses** : le contrepoids bascule, les pièces sont avalées par le mécanisme et une **plaque de laiton gravée** sort du coffret : **`VII · IV · IX`**.
+  - **Au moins une vraie** : le coffret tremble et recrache les pièces ; le trébuchet est réarmé (5 pesées).
+- **Étape C : le cadran.**
+  - Le joueur tourne le **cadran gradué de 0 à 9** (glisser en cercle, ou flèches du clavier). Le disque se cale sur le cran le plus proche ; le bouton central (ou Entrée) valide le chiffre lu sous le repère. Trois voyants montrent les chiffres validés.
+  - Code : **`7 – 4 – 9`** (les chiffres romains de la plaque). Mauvais code : le coffret tremble et le cadran repart à zéro.
+  - Le **livre de comptes falsifié** de la salle 5 se consulte dans le carnet, sans être consommé : il reste une preuve pour le verdict.
 - **Récompense.** Le coffret livre :
   - le **sceau officiel du Chambellan maculé de poudre d'or** *(preuve)* ;
   - un **second flacon de belladone** identique à celui de l'office *(pièce à conviction, bonus de score)* ;
   - un **ordre de réquisition falsifié**, qui faisait transiter la carafe d'hypocras du Roi par l'office et blanchit le Grand Échanson *(preuve)*.
-  - Une courte animation montre ensuite le Chambellan qui s'éloigne vers la salle de banquet, **le bas de sa cape bleu roi visiblement déchiré**.
+  - Une courte animation montre ensuite le Chambellan qui s'éloigne dans le couloir, **le bas de sa cape bleu roi visiblement déchiré** : vu de dos, il se tourne de profil et disparaît derrière l'arche.
 - **Indices du rat.**
-  1. *(Gratuit)* « Compare le registre aux quittances, ligne par ligne. »
-  2. *(−20 s)* « Fais attention aux dates et aux sceaux des fournisseurs. »
-  3. *(−40 s)* « Les trois écarts qui comptent forment le code ; la ligne rayée est un leurre. »
-- **Assets.** Fond du cabinet, tenture, bureau, décret, registre, dix quittances (sceaux distincts), balance animée et pièces, coffret et cadenas à chiffres, sceau, second flacon, ordre de réquisition, animation de sortie du Chambellan.
+  1. *(Gratuit)* « Le Chambellan rogne l'or du trésor avant l'audit de demain : trois de ces pièces sont fourrées au plomb, donc plus légères. »
+  2. *(−20 s)* « Pèse les pièces deux par deux : dans une paire qui penche, la plus légère est fausse. Mais attention, le mécanisme se bloque après cinq pesées. »
+  3. *(−40 s)* « Une paire à l'équilibre cache deux vraies… ou deux fausses. Compare une pièce de chaque paire suspecte, puis glisse les trois légères dans les fentes du coffret : la plaque qui en sort donne le code du cadran, en chiffres romains. »
+- **Assets.** Fond du cabinet, tenture, décret, trébuchet (socle, fléau, deux plateaux), coffret fermé et ouvert, sceau, second flacon, ordre de réquisition, Chambellan de dos et de profil (SVG). Les pièces, les empreintes, la plaque et le cadran sont dessinés en CSS.
 
 ---
 
@@ -266,7 +268,7 @@ Un paramètre d'URL (par exemple `?salle=5`) permet de lancer n'importe quelle s
 - **Interactions à tester tôt.**
   - Détection d'oscillation *(marionnette, salle 4)* ;
   - Détection d'angle *(manivelle, salle 5)* ;
-  - Glisser-déposer tactile *(inventaire, marionnette, tenture, quittances sur balance)* ;
+  - Glisser-déposer tactile *(inventaire, marionnette, tenture, pièces sur le trébuchet et dans le coffret)* ;
   - Masque de lumière à la bougie *(variables CSS `--lx` / `--ly`, salle 1)*.
 - **Ordre de développement conseillé.**
   1. D'abord le **moteur commun** (scènes, inventaire, carnet, preuves, indices, chrono, raccourci de test `?salle=N`) ;

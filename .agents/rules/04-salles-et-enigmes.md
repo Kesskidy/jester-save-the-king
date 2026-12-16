@@ -52,14 +52,11 @@ description: "À lire pour toute tâche qui crée ou modifie une salle, une éni
    - 5 portraits (yeux qui suivent le curseur) : Roi (calice débordant ✅), Duc (coupe vide ❌), Reine (anneau d'argent ✅), Comtesse (bague d'or ❌), Prince (épée dégainée ✅). Cliquer dans l'ordre exact : **coupe pleine → bague d'argent → épée nue**.
    - Engrenage : glisser la **manivelle en bronze** (consommée) et tourner en cercle (**détection d'angle**).
    - Boyau en **perspective CSS** (scroll) : ramasser **lambeau de tissu bleu roi** (preuve) et **livre de comptes falsifié couvert de poudre d'or** (preuve). S'achève sur une **tenture**.
-6. **Cabinet du Chambellan : auditer, comparer.**
-   - Écarter la tenture (glisser). Décret royal daté `17 / 12` (leurre).
-   - 4 lignes de registre + 10 quittances (8 bonnes, 2 pièges : mauvaise semaine / mauvais sceau) glissées sur la **balance** :
-     - Vins : `145 − (80 + 58) = 7`
-     - Solde des gardes : `210 − (120 + 90) = 0` *(ligne barrée + tache d'encre, leurre)*
-     - Chandelles : `64 − (32 + 28) = 4`
-     - Orfèvrerie : `320 − (195 + 116) = 9`
-   - Code cadenas 3 chiffres : **`7 – 4 – 9`**. Le livre de comptes de salle 5 est consulté dans le carnet (non consommé).
+6. **Cabinet du Chambellan : peser, comparer.**
+   - Écarter la tenture (glisser). Décret royal daté `17 / 12` (leurre) : le trésor sera pesé pièce à pièce demain.
+   - **Trébuchet** : 8 pièces `I` à `VIII`, dont **3 fausses** plus légères (tirées au hasard). Pesées libres, **5 par essai** (réarmables).
+   - **Coffret à contrepoids** : glisser 3 pièces dans les 3 empreintes. Les 3 fausses → une **plaque gravée `VII · IV · IX`** sort ; sinon le coffret recrache les pièces.
+   - **Cadran de coffre-fort** 0 à 9 (glisser en cercle ou flèches, validation au bouton central / Entrée) : code **`7 – 4 – 9`**. Mauvais code → cadran remis à zéro. Le livre de comptes de salle 5 est consulté dans le carnet (non consommé).
    - Récompense : **sceau taché d'or** (preuve), **second flacon de belladone** (pièce à conviction, bonus), **ordre de réquisition falsifié** (preuve). Courte animation du Chambellan partant avec la cape bleu roi déchirée.
 7. **Salle de banquet (finale) : réflexe, puis confrontation.**
    - Phase A (**Pirouette**) : jauge rapide (zone verte), **2 essais** ; double échec → défaite (Roi s'effondre).
@@ -88,6 +85,6 @@ description: "À lire pour toute tâche qui crée ou modifie une salle, une éni
 - Simplifier la confrontation finale à un seul tour de preuves.
 
 ## Règles de code des énigmes
-- Vérification des réponses dans `src/puzzles/*.ts` (fonctions pures, testées Vitest). Ex. `checkCookingCode`, `checkSeating` / `solveSeating`, `caesarEncode` / `caesarDecode`, `auditGaps`, `checkVerdict`.
+- Vérification des réponses dans `src/puzzles/*.ts` (fonctions pures, testées Vitest). Ex. `checkCookingCode`, `checkSeating` / `solveSeating`, `caesarEncode` / `caesarDecode`, `checkCoffer`, `checkDialCode`, `checkVerdict`.
 - Ne jamais mettre la solution en clair dans le DOM ou dans un attribut `data-`.
 - Toujours maintenir `engine/debug.ts` synchronisé avec la matrice `?salle=N` ci-dessus.

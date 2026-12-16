@@ -122,15 +122,16 @@
 - `salle6_fond.webp`
 - `salle6_obj_tenture.webp`
 - `salle6_obj_decret.webp` *(daté 17/12, leurre)*
-- `salle6_obj_registre.webp` *(4 lignes, solde des gardes rayée)*
-- `salle6_obj_quittance-1.webp` … `salle6_obj_quittance-10.webp` *(8 valides + 2 pièges, sceaux distincts)*
-- `salle6_obj_balance-socle.webp` / `salle6_obj_balance-fleau.webp` / `salle6_obj_piece.webp`
-- `salle6_obj_coffret.webp` / `salle6_obj_cadenas-chiffres.webp`
+- `salle6_obj_registre-balance.webp` *(calque du bureau : trébuchet et pièces, ouvre le mini-jeu)*
+- `salle6_obj_balance-socle.webp` / `salle6_obj_balance-fleau.webp` / `salle6_obj_balance-plateau-gauche.webp` / `salle6_obj_balance-plateau-droit.webp` *(trébuchet du mini-jeu)*
+- `salle6_obj_coffret.webp` *(fermé, avec cadran)* / `salle6_obj_coffret-ouvert-fond.webp` / `salle6_obj_coffret-ouvert-devant.webp` *(ouvert, dessiné face à droite : retourné en CSS)*
+- `salle6_ui_bureau.webp` / `salle6_ui_frise.webp` *(textures du panneau du mini-jeu, prélevées dans le fond)*
 - `salle6_obj_sceau-or.webp` *(preuve)*
 - `salle6_obj_flacon-2.webp` *(pièce à conviction, bonus)*
 - `salle6_obj_ordre-requisition.webp` *(preuve)*
-- `salle6_perso_chambellan-sortie.webp` *(cape bleu roi déchirée)*
-- `salle6_sfx_pieces.webm` / `.mp3` — Pièces tombant sur la balance
+- `salle6_perso_chambellan-dos.svg` / `salle6_perso_chambellan-profil.svg` *(sortie animée, cape bleu roi déchirée ; vectorisés depuis le model sheet)*
+- Dessinés en CSS, sans fichier : les 8 pièces, les 3 empreintes du coffret, la plaque `VII · IV · IX` et le cadran 0-9.
+- `salle6_sfx_pieces.webm` / `.mp3` — Pièces tombant sur la balance *(à livrer)*
 
 ---
 
