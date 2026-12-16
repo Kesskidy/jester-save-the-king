@@ -439,6 +439,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   let ratPresent = false;
   let ratAnimating = false;
   let pendingRatMessage: string | null = null;
+  let ratBubbleLockedUntil = 0;
   let hintKind: 'none' | 'text' | 'prompt' = 'none';
   const notifyCounts = new Map<string, number>();
 
@@ -485,8 +486,9 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     });
   }
 
-  function renderRatBubble(text: string): void {
+  function renderRatBubble(text: string, minHoldMs = 0): void {
     hintKind = 'text';
+    ratBubbleLockedUntil = minHoldMs > 0 ? performance.now() + minHoldMs : 0;
     hintBubbleWrap.innerHTML = `
       <div class="ui-bubble has-tail-br hint-bubble">
         <p class="ui-bubble-text">${text}</p>
@@ -559,7 +561,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
       if (pendingRatMessage) {
         const msg = pendingRatMessage;
         pendingRatMessage = null;
-        renderRatBubble(msg);
+        renderRatBubble(msg, 1800);
       } else if (autoBubble) {
         const key = getActiveHintKey();
         if ((options.store.get().hintTiers[key] ?? 0) === 0 || !options.store.getFlag('game.ratIntroduced')) {
@@ -614,7 +616,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     if (pendingRatMessage) {
       const msg = pendingRatMessage;
       pendingRatMessage = null;
-      renderRatBubble(msg);
+      renderRatBubble(msg, 1800);
     } else if (autoBubble) {
       const key = getActiveHintKey();
       if ((options.store.get().hintTiers[key] ?? 0) === 0 || !options.store.getFlag('game.ratIntroduced')) {
@@ -688,6 +690,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
   };
   const onSceneDismissHint = (e: PointerEvent): void => {
     if (hintBubbleWrap.hidden) return;
+    if (performance.now() < ratBubbleLockedUntil) return;
     const target = e.target as Node | null;
     if (target && (hintBubbleWrap.contains(target) || ratActor.contains(target))) return;
     closeHint();
@@ -735,7 +738,7 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     notifyCounts.set(clean, nextCount);
     if (nextCount === 8 || (nextCount > 8 && (nextCount - 8) % 5 === 0)) {
       if (ratPresent) {
-        renderRatBubble(clean);
+        renderRatBubble(clean, 1800);
       } else {
         pendingRatMessage = clean;
         if (!ratAnimating) {
@@ -849,7 +852,12 @@ export function mountGameHud(sceneEl: HTMLElement, options: GameHudOptions): Gam
     if (audioWrap.classList.contains('is-open') && !audioWrap.contains(e.target as Node)) {
       closeAudioDrawerNow();
     }
-    if (!hintBubbleWrap.hidden && !hintBubbleWrap.contains(e.target as Node) && !ratActor.contains(e.target as Node)) {
+    if (
+      !hintBubbleWrap.hidden &&
+      performance.now() >= ratBubbleLockedUntil &&
+      !hintBubbleWrap.contains(e.target as Node) &&
+      !ratActor.contains(e.target as Node)
+    ) {
       closeHint();
     }
   };
