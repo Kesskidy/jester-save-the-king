@@ -10,7 +10,7 @@ import {
 } from '../engine/pouch';
 import type { GameStore } from '../engine/state';
 import type { EvidenceId, ItemId } from '../engine/types';
-import { ROOM4_CIPHERTEXT } from '../puzzles/caesar';
+import { ROOM4_CIPHERTEXT, ROOM4_PLAINTEXT } from '../puzzles/caesar';
 
 export interface ItemVisualMeta {
   label: string;
@@ -88,17 +88,8 @@ export const ITEM_VISUALS: Record<PouchEntryId, ItemVisualMeta> = {
     label: 'Marionnette',
     shortLabel: 'Marionnette',
     color: '#7f4f24',
-    scaleBoost: 1.12,
-    composite: [
-      {
-        src: asset('salle4/salle4_obj_crane.webp'),
-        style: 'position:absolute;left:12%;top:32%;width:76%;height:68%;object-fit:contain;',
-      },
-      {
-        src: asset('salle4/salle4_obj_chapeau-garde.webp'),
-        style: 'position:absolute;left:8%;top:2%;width:84%;height:56%;object-fit:contain;transform:rotate(-8deg);',
-      },
-    ],
+    src: asset('salle4/salle4_obj_marionnette.webp'),
+    scaleBoost: 1.08,
   },
   'billet-chiffre': {
     label: 'Billet chiffré',
@@ -235,7 +226,7 @@ function renderSpriteVisual(meta: ItemVisualMeta): string {
 }
 
 /** Contenu d'inspection RP de tous les objets, documents et preuves */
-function renderInspectionContent(id: PouchEntryId): string | null {
+function renderInspectionContent(id: PouchEntryId, isBilletDecoded = false): string | null {
   switch (id) {
     case 'plan-table':
       return `
@@ -283,17 +274,19 @@ function renderInspectionContent(id: PouchEntryId): string | null {
             <p class="pouch-inspect-note">Le Connétable n’a pas quitté sa patrouille de toute la nuit.</p>
           </div>
         </div>`;
-    case 'billet-chiffre':
+    case 'billet-chiffre': {
+      const text = isBilletDecoded ? ROOM4_PLAINTEXT : ROOM4_CIPHERTEXT;
       return `
         <div class="pouch-inspect-sheet is-crumpled" data-inspect-card>
           <img class="pouch-inspect-bg" src="${CRUMPLED_NOTE_SRC}" alt="" draggable="false" />
           <div class="pouch-inspect-ink is-reenie">
-            ${ROOM4_CIPHERTEXT.split('\n')
+            ${text
+              .split('\n')
               .map((line) => `<p class="pouch-cipher-line">${line}</p>`)
               .join('')}
-            <p class="pouch-cipher-hint">— glissé par l’Apothicaire sous les barreaux</p>
           </div>
         </div>`;
+    }
     case 'flacon-vide':
     case 'flacon-belladone-2':
       return `
@@ -536,7 +529,8 @@ export function mountPouchInventory(
   }
 
   function openInspect(id: PouchEntryId): void {
-    const html = renderInspectionContent(id);
+    const isBilletDecoded = store.get().notebook.includes('message-decode');
+    const html = renderInspectionContent(id, isBilletDecoded);
     if (!html) return;
     inspectModalEl!.innerHTML = html;
     inspectModalEl!.hidden = false;

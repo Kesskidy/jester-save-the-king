@@ -1,7 +1,9 @@
 import { animate, type JSAnimation } from 'animejs';
 import { asset, ensureGameFonts } from '../../engine/assets';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
+import { createGameStore } from '../../engine/state';
 import type { LabDemo } from '../../engine/types';
+import { mountPouchHud, type PouchHudHandle } from '../../ui/pouch-hud';
 import {
   checkCookingCode,
   computeCookingCode,
@@ -121,10 +123,12 @@ function onNextVideoFrame(video: HTMLVideoElement, cb: () => void): void {
 }
 
 export function createKitchenS2Demo(): LabDemo {
+  const store = createGameStore('lab-kitchen-s2-v1');
   let rootEl: HTMLElement | null = null;
   let rafId = 0;
   let cleanups: Array<() => void> = [];
   let anims: JSAnimation[] = [];
+  let pouchHud: PouchHudHandle | null = null;
 
   function play(target: Element, params: Parameters<typeof animate>[1]): JSAnimation {
     const a = animate(target, { ...params, duration: motionDuration(Number(params.duration ?? 400)) });
@@ -229,6 +233,17 @@ export function createKitchenS2Demo(): LabDemo {
     const $ = <T extends HTMLElement>(slot: string): T => root.querySelector<T>(`[data-slot="${slot}"]`)!;
     const scene = $('scene');
     const bubble = $('bubble');
+
+    store.reset({
+      currentRoom: 'room2',
+      inventory: [],
+      evidence: ['flacon-vide'],
+      notebook: ['poincon-iii', 'bon-banquet'],
+    });
+    pouchHud = mountPouchHud(scene, {
+      store,
+      closeLabel: 'Retour à la cuisine ×',
+    });
     const alertEl = $('alert');
     const panelEl = $('panel');
     const outEl = $('out');
@@ -616,18 +631,15 @@ export function createKitchenS2Demo(): LabDemo {
 
       collectedLoot.add(lootId);
       btn.disabled = true;
+      const fromRect = btn.getBoundingClientRect();
+      btn.hidden = true;
       inventory.push(meta.invLabel);
       renderInventory();
 
-      play(btn, {
-        y: [0, -24],
-        scale: [1, 1.15],
-        opacity: [1, 0],
-        duration: 240,
-        ease: 'outQuad',
-        onComplete: () => {
-          btn.hidden = true;
-        },
+      pouchHud?.flyToPouch({
+        fromEl: fromRect,
+        src: meta.src,
+        entryId: meta.id,
       });
 
       const remaining = CHEST_LOOT_ITEMS.length - collectedLoot.size;
@@ -840,6 +852,8 @@ export function createKitchenS2Demo(): LabDemo {
 
   function unmount(): void {
     cancelAnimationFrame(rafId);
+    pouchHud?.destroy();
+    pouchHud = null;
     for (const a of anims) a.pause();
     anims = [];
     for (const fn of cleanups) fn();

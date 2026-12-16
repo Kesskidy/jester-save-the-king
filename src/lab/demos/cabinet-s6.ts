@@ -2,10 +2,12 @@ import { animate, stagger, utils } from 'animejs';
 import { asset } from '../../engine/assets';
 import { makeDraggable, type DraggableHandle } from '../../engine/drag';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
+import { createGameStore } from '../../engine/state';
 import type { LabDemo } from '../../engine/types';
 import { checkCoffer, dealCoins, FAKE_WEIGHT, weigh, WEIGHINGS_PER_TRY } from '../../puzzles/coins';
 import { checkDialCode, dialDigit, DIAL_NOTCHES, NOTCH_DEG, snapDial } from '../../puzzles/dial';
 import { normalizeAngleDelta } from '../../engine/interactions';
+import { mountPouchHud, type PouchHudHandle } from '../../ui/pouch-hud';
 import { bindPlaceholders } from './cell-s4';
 import type { LayerBox } from './room1-layout';
 import { COFFER_CODE, COFFER_PLATE, COIN_NUMERALS, DECREE_HTML, LEDGER_BOOK_HTML, ORDER_HTML, RAT_HINTS, ROOM6_LAYOUT, START_EVIDENCE } from './room6-data';
@@ -23,10 +25,12 @@ const art = (name: string, cls: string): string =>
 const PARCHMENT =
   '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="6" width="22" height="28" rx="2" fill="#e8d9b0" stroke="#7a5c2e" stroke-width="2"/><path d="M13 14h14M13 20h14M13 26h9" stroke="#7a5c2e" stroke-width="1.5"/></svg>';
 export function createCabinetS6Demo(): LabDemo {
+  const store = createGameStore('lab-cabinet-s6-v1');
   let rootEl: HTMLElement | null = null;
   let cleanups: (() => void)[] = [];
   let drags: DraggableHandle[] = [];
   let running: { pause(): unknown }[] = [];
+  let pouchHud: PouchHudHandle | null = null;
 
   function listen<K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void): void {
     el.addEventListener(type, fn as EventListener);
@@ -111,6 +115,18 @@ export function createCabinetS6Demo(): LabDemo {
     const q = <T extends HTMLElement>(sel: string): T => root.querySelector<T>(sel)!;
     const scene = q('[data-slot="scene"]');
     const zoom = q('[data-slot="zoom"]');
+
+    store.reset({
+      currentRoom: 'room6',
+      inventory: [],
+      evidence: ['flacon-vide', 'registre-reserve', 'registre-rondes', 'lambeau-bleu', 'livre-comptes'],
+      notebook: ['poincon-iii', 'message-decode'],
+    });
+    pouchHud = mountPouchHud(scene, {
+      store,
+      closeLabel: 'Retour au cabinet ×',
+      onBeforeOpen: () => closeZoom(),
+    });
     const curtain = q('[data-slot="curtain"]');
     const inventoryEl = q('[data-slot="inventory"]');
     const statusEl = q('[data-slot="status"]');
@@ -585,7 +601,21 @@ export function createCabinetS6Demo(): LabDemo {
     function takeRewards(): void {
       rewardsTaken = true;
       for (const i of ['Sceau taché d’or (preuve)', 'Second flacon de belladone (preuve)', 'Ordre de réquisition falsifié (preuve)']) addItem(i);
+      const sealRect = zoom.querySelector('.is-seal')?.getBoundingClientRect() ?? hot('coffret').getBoundingClientRect();
+      const vialRect = zoom.querySelector('.is-vial')?.getBoundingClientRect() ?? hot('coffret').getBoundingClientRect();
+      const orderRect = zoom.querySelector('.is-order')?.getBoundingClientRect() ?? hot('coffret').getBoundingClientRect();
       closeZoom();
+      pouchHud?.flyToPouch({ fromEl: sealRect, src: asset('salle6/salle6_obj_sceau-or.webp'), entryId: 'sceau-or' });
+      const t1 = window.setTimeout(() => {
+        pouchHud?.flyToPouch({ fromEl: vialRect, src: asset('salle6/salle6_obj_flacon-2.webp'), entryId: 'flacon-belladone-2' });
+      }, 150);
+      const t2 = window.setTimeout(() => {
+        pouchHud?.flyToPouch({ fromEl: orderRect, src: asset('salle6/salle6_obj_ordre-requisition.webp'), entryId: 'ordre-requisition' });
+      }, 300);
+      cleanups.push(() => {
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+      });
       void playChamberlain();
     }
 
@@ -671,6 +701,8 @@ export function createCabinetS6Demo(): LabDemo {
   }
 
   function unmount(): void {
+    pouchHud?.destroy();
+    pouchHud = null;
     for (const a of running) a.pause();
     running = [];
     dropDrags();

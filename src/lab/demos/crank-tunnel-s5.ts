@@ -2,8 +2,10 @@ import { animate, createTimeline } from 'animejs';
 import { asset } from '../../engine/assets';
 import { createCrankTracker } from '../../engine/interactions';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
+import { createGameStore } from '../../engine/state';
 import type { LabDemo } from '../../engine/types';
 import { stepPortraitSequence, type PortraitId } from '../../puzzles/portraits';
+import { mountPouchHud, type PouchHudHandle } from '../../ui/pouch-hud';
 import { ROOM6_LAYOUT } from './room6-data';
 
 type Room5Phase = 'gallery' | 'tunnel';
@@ -105,16 +107,6 @@ const S6_PROPS = [
 const CLOTH_ARCH = 1;
 const LEDGER_ARCH = 3;
 
-/** Icône de bourse en cuir médiévale (en attendant un éventuel common_ui_bourse-icone.webp) */
-const POUCH_ICON_SVG = `
-  <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-    <path d="M22 14 C24 8 40 8 42 14 L39 21 L25 21 Z" fill="#8b5a2b" stroke="#1b120b" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M23 21 C12 27 9 43 15 52 C20 58 44 58 49 52 C55 43 52 27 41 21 Z" fill="#6f411d" stroke="#1b120b" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M21 23 Q32 27 43 23" fill="none" stroke="#d9a441" stroke-width="3.2" stroke-linecap="round"/>
-    <circle cx="32" cy="25" r="3" fill="#f4b942" stroke="#1b120b" stroke-width="1.6"/>
-  </svg>
-`;
-
 interface PortraitAnimState {
   id: PortraitId;
   slotEl: HTMLElement;
@@ -125,10 +117,12 @@ interface PortraitAnimState {
 }
 
 export function createCrankTunnelS5Demo(): LabDemo {
+  const store = createGameStore('lab-crank-tunnel-s5-v1');
   let rootEl: HTMLElement | null = null;
   let rafId = 0;
   let cleanups: Array<() => void> = [];
   let activeAnims: Array<{ pause(): void }> = [];
+  let pouchHud: PouchHudHandle | null = null;
 
   function stopAnims(): void {
     for (const a of activeAnims) a.pause();
@@ -313,12 +307,6 @@ export function createCrankTunnelS5Demo(): LabDemo {
             </div>
           </div>
 
-          <!-- ===== ICÔNE BOURSE HUD ===== -->
-          <div class="s5-pouch-hud" data-slot="pouch-hud" aria-label="Bourse du Bouffon">
-            ${POUCH_ICON_SVG}
-            <span class="s5-pouch-dot" data-slot="pouch-dot" title="Manivelle en bronze dans la bourse"></span>
-          </div>
-
           <img class="s5-flying-item" data-slot="flying-item" alt="" draggable="false" hidden />
           <div class="s5-fade" data-slot="fade" aria-hidden="true"></div>
         </div>
@@ -357,11 +345,21 @@ export function createCrankTunnelS5Demo(): LabDemo {
     const tunnelExitBtn = root.querySelector<HTMLButtonElement>('[data-action="enter-s6"]');
     const clothBtn = root.querySelector<HTMLButtonElement>('[data-collect="cloth"]');
     const ledgerBtn = root.querySelector<HTMLButtonElement>('[data-collect="ledger"]');
-    const pouchHudEl = $('pouch-hud');
-    const pouchDotEl = $('pouch-dot');
     const flyingItemEl = $<HTMLImageElement>('flying-item');
     const fadeEl = $('fade');
     const statusEl = $('status');
+
+    store.reset({
+      currentRoom: 'room5',
+      inventory: ['manivelle', 'billet-chiffre'],
+      evidence: ['flacon-vide', 'registre-reserve', 'registre-rondes'],
+      notebook: ['poincon-iii', 'message-decode'],
+    });
+    pouchHud = mountPouchHud(stageEl, {
+      store,
+      closeLabel: 'Retour aux couloirs ×',
+      canOpen: () => !crankZoomOpen,
+    });
     const archEls = Array.from(root.querySelectorAll<HTMLElement>('[data-arch]'));
     const itemEls = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-arch-item]'));
 
@@ -380,18 +378,11 @@ export function createCrankTunnelS5Demo(): LabDemo {
     }
 
     function syncPouchIndicator(): void {
-      pouchDotEl.hidden = !hasCrankInPouch;
-      pouchHudEl.classList.toggle('has-crank', hasCrankInPouch);
+      pouchHud?.setHighlight(hasCrankInPouch, hasCrankInPouch ? 'Manivelle en bronze dans le sac' : 'Ouvrir le sac du Bouffon');
     }
 
-    function pulsePouch(): void {
-      const a = animate(pouchHudEl, {
-        scale: [1, 1.2, 0.94, 1],
-        rotate: [0, -8, 6, 0],
-        duration: motionDuration(320),
-        ease: 'outQuad',
-      });
-      activeAnims.push(a);
+    function pulsePouch(kind: 'in' | 'out' = 'in'): void {
+      pouchHud?.jigglePouch(kind);
     }
 
     function flyItemBetween(
@@ -681,10 +672,11 @@ export function createCrankTunnelS5Demo(): LabDemo {
       if (crankEquipped || crankEquipping || !hasCrankInPouch) return;
       crankEquipping = true;
       hasCrankInPouch = false;
+      store.consumeItem('manivelle');
       syncPouchIndicator();
-      pulsePouch();
+      pulsePouch('out');
 
-      const fromPt = getStageCenterOf(pouchHudEl);
+      const fromPt = pouchHud?.getBagCenterInScene() ?? { x: 80, y: 500 };
       const toPt = getStageCenterOf(gearImgEl);
 
       flyItemBetween(CRANK_ITEM_SRC, fromPt, toPt, {
@@ -935,17 +927,13 @@ export function createCrankTunnelS5Demo(): LabDemo {
         ledgerCollected = true;
       }
 
-      const fromPt = getStageCenterOf(btn);
-      const toPt = getStageCenterOf(pouchHudEl);
+      const fromRect = btn.getBoundingClientRect();
       btn.hidden = true;
 
-      flyItemBetween(src, fromPt, toPt, {
-        startScale: 0.9,
-        endScale: 0.28,
-        durationMs: 420,
-        onArrive: () => {
-          pulsePouch();
-        },
+      pouchHud?.flyToPouch({
+        fromEl: fromRect,
+        src,
+        entryId: which === 'cloth' ? 'lambeau-bleu' : 'livre-comptes',
       });
 
       if (which === 'cloth') {
@@ -1174,6 +1162,8 @@ export function createCrankTunnelS5Demo(): LabDemo {
 
   function unmount(): void {
     window.cancelAnimationFrame(rafId);
+    pouchHud?.destroy();
+    pouchHud = null;
     stopAnims();
     for (const fn of cleanups) fn();
     cleanups = [];

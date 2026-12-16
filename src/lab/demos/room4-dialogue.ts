@@ -70,11 +70,14 @@ export const APOTHECARY_DIALOGUE: Record<DialogueNodeId, DialogueNode> = {
       ['bouffon', 'Qui aurait pu se procurer ça ?'],
       ['apothicaire', 'Avant qu’on m’arrête, j’ai entendu des pas. Derrière le mur de mon atelier… là où il n’y a que de la pierre.'],
       ['apothicaire', 'Un ancien passage de service, j’en mettrais ma main au feu. Les portraits royaux des couloirs en cachent l’entrée.'],
-      ['apothicaire', '*Il baisse la voix.* Chut… le garde descend. Je ne le dirai qu’une fois, alors retiens bien :'],
+      ['apothicaire', '*Des pas lourds résonnent en haut de l’escalier.* Chut… le garde descend ! Je ne peux pas en dire plus à voix haute.'],
     ],
     next: 'riddle',
   },
   riddle: {
-    lines: [['apothicaire', RIDDLE]],
+    lines: [
+      ['apothicaire', '*Il froisse un bout de parchemin et le glisse vivement sous les barreaux.* Prends ce billet chiffré !'],
+      ['apothicaire', 'Pour le déchiffrer, croise le poinçon sous ton flacon avec mes lunes à la craie sur le mur du fond. Fais vite !'],
+    ],
   },
 };

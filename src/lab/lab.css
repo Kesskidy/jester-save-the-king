@@ -425,9 +425,9 @@ img.s1-layer {
 }
 
 /* Le bougeoir remplace le curseur UNIQUEMENT dans la salle 1 (qui possède .s1-candle) ; la mèche suit le pointeur. */
-.s1-scene:has(.s1-candle),
-.s1-scene:has(.s1-candle)> :not(.s1-zoom),
-.s1-scene:has(.s1-candle)> :not(.s1-zoom) * {
+.s1-scene:has(.s1-candle):not(:has(.pouch-hud-modal:not([hidden]))),
+.s1-scene:has(.s1-candle)> :not(.s1-zoom):not(.pouch-hud-modal),
+.s1-scene:has(.s1-candle)> :not(.s1-zoom):not(.pouch-hud-modal) * {
   cursor: none !important;
 }
 
@@ -446,7 +446,8 @@ img.s1-layer {
   opacity: 1;
 }
 
-.s1-scene:has(.s1-zoom:not([hidden])) .s1-candle {
+.s1-scene:has(.s1-zoom:not([hidden])) .s1-candle,
+.s1-scene:has(.pouch-hud-modal:not([hidden])) .s1-candle {
   display: none;
 }
 
@@ -456,7 +457,7 @@ img.s1-layer {
   display: grid;
   place-items: center;
   background: rgba(8, 6, 4, 0.78);
-  z-index: 10;
+  z-index: 80;
 }
 
 .s1-zoom[hidden] {
@@ -1377,27 +1378,64 @@ img.s1-layer {
   background-color: rgba(244, 185, 66, 0.25);
 }
 
-/* barreaux de la cellule : calque avant (à fournir par Mul), au-dessus de l'Apothicaire, transparent aux clics */
+/* barreaux de la cellule : calque avant au-dessus de l'Apothicaire, transparent aux clics */
 .s4-bars {
   position: absolute;
   pointer-events: none;
-  background: repeating-linear-gradient(90deg, transparent 0 7%, #2b2e34 7% 9.5%), linear-gradient(#2b2e34, #2b2e34) top / 100% 4% no-repeat;
+}
+
+.s4-puppet-composite {
+  position: relative;
+  display: inline-block;
+  transform-origin: 50% 80%;
+}
+
+.s4-puppet-composite .s4-puppet-skull {
+  position: absolute;
+  left: 12%;
+  top: 32%;
+  width: 76%;
+  height: 68%;
+  object-fit: contain;
+}
+
+.s4-puppet-composite .s4-puppet-hat {
+  position: absolute;
+  left: 8%;
+  top: 2%;
+  width: 84%;
+  height: 56%;
+  object-fit: contain;
+  transform-origin: 50% 88%;
+  transform: rotate(-8deg);
+}
+
+.s4-osu-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  cursor: none;
+  touch-action: none;
+}
+
+.s4-osu-canvas[hidden] {
+  display: none;
 }
 
 .s4-puppet {
   position: absolute;
+  left: 0;
+  top: 0;
   z-index: 5;
-  cursor: grab;
-  touch-action: none;
-  transform-origin: 50% 100%;
+  pointer-events: none;
+  transform-origin: 50% 60%;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.7));
 }
 
-.s4-puppet:active {
-  cursor: grabbing;
-}
-
-.s4-puppet:focus-visible {
-  outline: 3px solid #f4b942;
+.s4-puppet[hidden] {
+  display: none;
 }
 
 .s4-gauge[hidden] {
@@ -1412,12 +1450,612 @@ img.s1-layer {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  background: #000a;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: rgba(16, 12, 9, 0.85);
+  border: 2px solid #c9962c;
   color: #f0e0b8;
   font: 700 14px Georgia, serif;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+
+.s4-gauge-score {
+  min-width: 78px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #ffe066;
+}
+
+.s4-gauge-combo {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #c9962c;
+  color: #1a120a;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.s4-gauge-combo[hidden] {
+  display: none;
+}
+
+/* ---------- Bourse HUD partagée (toutes salles) ---------- */
+.pouch-hud-btn {
+  position: absolute;
+  left: 2%;
+  bottom: 2.8%;
+  width: 6.4%;
+  aspect-ratio: 164 / 199;
+  z-index: 45;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.78));
+  transition: transform 0.16s ease;
+}
+
+.pouch-hud-btn[hidden] {
+  display: none;
+}
+
+.pouch-hud-btn:hover,
+.pouch-hud-btn:focus-visible {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 12px rgba(244, 185, 66, 0.9));
+}
+
+.pouch-hud-btn.is-ready {
+  filter: drop-shadow(0 0 12px rgba(244, 185, 66, 0.92));
+}
+
+.pouch-hud-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 85%;
+  pointer-events: none;
+}
+
+.pouch-hud-count {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #23180f;
+  border: 2px solid #d9a441;
+  color: #fff3c4;
+  font: 700 13px / 20px Georgia, serif;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+.pouch-hud-dot {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ffe066;
+  border: 2px solid #1b120b;
+  box-shadow: 0 0 10px #f4b942;
+  pointer-events: none;
+}
+
+.pouch-hud-dot[hidden] {
+  display: none;
+}
+
+.pouch-hud-flyer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1100;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85));
+}
+
+.pouch-hud-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  background: #0b0d11;
+}
+
+.pouch-hud-modal[hidden] {
+  display: none;
+}
+
+.pouch-hud-host {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+}
+
+.pouch-hud-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 1300;
+  font-family: Georgia, serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+}
+
+/* ---------- Salle 4 : indices craie, billet & roue de César ---------- */
+.s4-chalk-hot:hover,
+.s4-chalk-hot:focus-visible {
+  outline: 2px dashed rgba(244, 185, 66, 0.85);
+  border-radius: 8px;
+  background: rgba(244, 185, 66, 0.12);
+}
+
+.s4-barrel-group {
+  position: absolute;
+  z-index: 4;
+  transform-origin: 50% 95%;
+}
+
+.s4-barrel {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.s4-hat-layer {
+  left: 9.7%;
+  top: -36.7%;
+  width: 73.8%;
+  height: 52.5%;
+  z-index: 2;
+}
+
+.s4-wheel-floor {
+  z-index: 5;
+}
+
+.s4-billet-floor {
+  z-index: 4;
+}
+
+.s4-wheel-mini {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.78));
+}
+
+.s4-wheel-inner-mini {
+  position: absolute;
+  left: 21%;
+  top: 21%;
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.s4-wheel-hud-btn {
+  position: absolute;
+  left: 9.6%;
+  bottom: 3.1%;
+  width: 5.9%;
+  aspect-ratio: 1;
+  z-index: 45;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.s4-wheel-hud-btn[hidden] {
+  display: none;
+}
+
+.s4-wheel-hud-btn:hover,
+.s4-wheel-hud-btn:focus-visible {
+  transform: scale(1.1) rotate(12deg);
+  filter: drop-shadow(0 0 12px rgba(244, 185, 66, 0.92));
+}
+
+.s4-wheel-hud-btn.is-ready {
+  filter: drop-shadow(0 0 11px rgba(255, 224, 102, 0.9));
+}
+
+.s4-btn-locked:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.s4-chalk-zoom {
+  position: relative;
+  max-width: 460px;
+  padding: 24px 28px;
+  border-radius: 8px;
+  background: #232830;
+  border: 3px solid #7d8794;
+  color: #eef2f6;
+  font-family: Georgia, serif;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+}
+
+.s4-chalk-zoom h3 {
+  margin: 0 0 8px;
+  color: #ffe066;
+}
+
+.s4-chalk-sub {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: #c5ced9;
+}
+
+.s4-moon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.s4-moon-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(238, 242, 246, 0.4);
+}
+
+.s4-moon-glyph {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.s4-moon-card strong {
+  font-size: 20px;
+  color: #ffe066;
+}
+
+.s4-moon-card small {
+  font-size: 12px;
+  color: #b7c2d0;
+}
+
+.s4-graffiti-code {
+  margin: 14px 0;
+  font-size: 32px;
+  letter-spacing: 4px;
+  color: #d7dee6;
+  font-weight: 700;
+}
+
+.s4-chalk-note {
+  margin: 0;
+  font-size: 13px;
+  font-style: italic;
+  color: #b7c2d0;
+}
+
+/* ---------- Salle 4 : Zoom RP gravures murales & table de déchiffrement ---------- */
+.s4-gravure-zoom {
+  position: relative;
+  width: min(88%, 960px);
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 3px solid #595d69;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.9);
+}
+
+.s4-gravure-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.s4-gravure-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 2;
+  font-size: 18px;
+}
+
+.s4-cipher-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  align-items: stretch;
+  gap: 2.5%;
+  padding: 4.5% 5.5% 4% 4.5%;
+  overflow: hidden;
+  container-type: size;
+}
+
+.s4-cipher-stage[hidden] {
+  display: none;
+}
+
+.s4-table-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.s4-table-close {
+  position: absolute;
+  top: 2.4%;
+  left: 2.2%;
+  z-index: 10;
+  font-family: Georgia, serif;
+  font-size: clamp(12px, 1.35cqw, 15px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+}
+
+.s4-table-left,
+.s4-table-right {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.2cqh;
+  min-height: 0;
+  height: 100%;
+}
+
+.s4-table-right[hidden] {
+  display: none;
+}
+
+.s4-cipher-stage.is-wheel-only {
+  grid-template-columns: 1fr 1.05fr;
+}
+
+/* Roue en laiton 2 calques : anneau extérieur fixe (100 %) + disque intérieur rotatif (58 % centré) */
+.s4-brass-wheel {
+  position: relative;
+  width: 72cqh;
+  height: 72cqh;
+  max-width: 96%;
+  flex-shrink: 0;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.75));
+  container-type: size;
+}
+
+.s4-brass-wheel:active {
+  cursor: grabbing;
+}
+
+.s4-brass-wheel:focus-visible {
+  outline: 3px solid #ffe066;
+  border-radius: 50%;
+}
+
+.s4-wheel-outer-img,
+.s4-wheel-inner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.s4-wheel-rotor {
+  position: absolute;
+  left: 21%;
+  top: 21%;
+  width: 58%;
+  height: 58%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.s4-wheel-letters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.s4-brass-char {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-family: Georgia, serif;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* Couronne extérieure fixe : centrée sur la bande laiton (~38 % du rayon total) */
+.s4-brass-char.is-outer {
+  font-size: clamp(10px, 3.6cqw, 17px);
+  color: #2b1a09;
+  text-shadow: 0 1px 0 rgba(255, 232, 168, 0.55);
+  transform: translate(-50%, -50%) rotate(var(--deg)) translateY(-38cqw);
+}
+
+/* Couronne intérieure rotative : centrée sur la bande or du disque interne (~24.2 % du rayon total) */
+.s4-brass-char.is-inner {
+  font-size: clamp(9px, 3.1cqw, 15px);
+  color: #261607;
+  text-shadow: 0 1px 0 rgba(255, 224, 140, 0.5);
+  transform: translate(-50%, -50%) rotate(var(--deg)) translateY(-24.2cqw);
+}
+
+.s4-wheel-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(20, 15, 11, 0.84);
+  border: 2px solid #b58632;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+.s4-nudge-btn {
+  padding: 4px 10px;
+  font-family: Georgia, serif;
+  font-size: clamp(12px, 1.3cqw, 14px);
+}
+
+.s4-shift-pill {
+  min-width: 64px;
+  text-align: center;
+  font: 700 clamp(13px, 1.5cqw, 16px) Georgia, serif;
+  color: #ffe066;
+}
+
+/* Indicateur RP des 3 passes lunaires (☽ → ◐ → ○) */
+.s4-moon-passes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(18, 14, 11, 0.82);
+  border: 2px solid #8a6b35;
+  color: #e6d5b2;
+  font-family: Georgia, serif;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.s4-moon-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  opacity: 0.55;
+  font-size: clamp(11px, 1.25cqw, 14px);
+}
+
+.s4-moon-step.is-active {
+  opacity: 1;
+  background: rgba(244, 185, 66, 0.22);
+  border: 1px solid #ffe066;
+  color: #fff3c4;
+}
+
+.s4-moon-step.is-written {
+  opacity: 0.94;
+  color: #a8e6a3;
+}
+
+.s4-moon-step-glyph {
+  font-size: clamp(14px, 1.6cqw, 18px);
+}
+
+.s4-moon-step-val {
+  font-weight: 700;
+  color: #ffe066;
+}
+
+.s4-moon-sep {
+  opacity: 0.5;
+  font-size: 12px;
+}
+
+/* Papier froissé portrait (ratio exact 804 / 1080 identique à l'inventaire) + texte en gros + plume */
+.s4-desk-note {
+  position: relative;
+  width: 51cqh;
+  height: 68.5cqh;
+  flex-shrink: 0;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.78));
+  container-type: inline-size;
+}
+
+.s4-desk-note.is-solved {
+  filter: drop-shadow(0 0 24px rgba(255, 224, 102, 0.75));
+}
+
+.s4-desk-note-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.s4-desk-note-ink {
+  position: absolute;
+  inset: 14% 12% 14% 13%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5.5%;
+  color: #24160a;
+  text-align: center;
+}
+
+.s4-cipher-line {
+  margin: 0;
+  font-size: 9.2cqw;
+  line-height: 1.14;
+  letter-spacing: 0.015em;
+  transform: rotate(-1deg);
+  overflow-wrap: break-word;
+}
+
+.s4-quill {
+  position: absolute;
+  right: -22%;
+  bottom: 4%;
+  width: 48%;
+  height: auto;
+  z-index: 4;
+  pointer-events: none;
+  transform-origin: 12% 92%;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6));
+}
+
+.s4-desk-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.s4-desk-actions .lab-btn {
+  padding: 7px 16px;
+  font-family: Georgia, serif;
+  font-size: clamp(13px, 1.45cqw, 16px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
 }
 
 .s4-gauge-track {
@@ -1444,46 +2082,119 @@ img.s1-layer {
   text-shadow: 0 2px 4px #000;
 }
 
+/* Bulle de dialogue façon BD ancrée juste au-dessus à droite de la tête de l'Apothicaire */
 .s4-dialog {
   position: absolute;
-  z-index: 12;
-  left: 4%;
-  right: 4%;
-  bottom: 3%;
-  padding: 14px 20px;
-  background: #f0e0b8;
-  color: #2a1a0e;
-  border: 3px solid #7a5a32;
-  border-radius: 6px;
-  box-shadow: 0 6px 20px #000c;
-  font: 18px / 1.45 Georgia, serif;
+  z-index: 48;
+  left: 51%;
+  bottom: 64%;
+  max-width: 43%;
+  min-width: 24%;
 }
 
-.s4-dialog .lab-btn {
-  font-family: Georgia, serif;
-  font-size: 15px;
+.s4-dialog[hidden] {
+  display: none;
+}
+
+.s4-bd-bubble {
+  position: relative;
+  width: 100%;
+  padding: 11px 15px;
+  background: #f5ebd3;
+  color: #1f160e;
+  border: 2.5px solid #1e1610;
+  border-radius: 5px;
+  box-shadow: 4px 4px 0 rgba(16, 11, 8, 0.72);
+  font: 15.5px / 1.4 Georgia, serif;
+}
+
+.s4-dialog.is-clickable .s4-bd-bubble {
+  cursor: pointer;
+}
+
+/* Pointe de bulle BD dans le coin en bas à gauche, dirigée vers la tête de l'Apothicaire */
+.s4-dialog[data-speaker="apothicaire"] .s4-bd-bubble::before,
+.s4-dialog[data-speaker="apothicaire"] .s4-bd-bubble::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  transform-origin: 0 0;
+  transform: skewX(-28deg);
+}
+
+.s4-dialog[data-speaker="apothicaire"] .s4-bd-bubble::before {
+  left: 14px;
+  bottom: -17px;
+  border-width: 17px 16px 0 0;
+  border-color: #1e1610 transparent transparent transparent;
+}
+
+.s4-dialog[data-speaker="apothicaire"] .s4-bd-bubble::after {
+  left: 16px;
+  bottom: -12px;
+  border-width: 13px 12px 0 0;
+  border-color: #f5ebd3 transparent transparent transparent;
 }
 
 .s4-speaker {
-  margin: 0 0 4px;
+  margin: 0 0 3px;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: #7a3a12;
 }
 
 .s4-line {
-  margin: 0 0 10px;
+  margin: 0;
 }
 
 .s4-line.is-riddle {
   font-style: italic;
-  padding-left: 14px;
+  padding-left: 12px;
   border-left: 3px solid #7a5a32;
 }
 
-.s4-choices {
+.s4-bd-choices {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 28px;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
+  width: max-content;
+  max-width: 100%;
+}
+
+.s4-choice-btn {
+  padding: 5px 11px;
+  border-radius: 4px;
+  border: 1px solid rgba(245, 235, 211, 0.45);
+  background: rgba(20, 15, 11, 0.78);
+  color: #f5ebd3;
+  font: 14px Georgia, serif;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.s4-choice-btn:hover:not(:disabled),
+.s4-choice-btn:focus-visible:not(:disabled) {
+  background: rgba(42, 30, 18, 0.92);
+  border-color: #ffe066;
+  color: #fff3c4;
+}
+
+.s4-choice-btn.is-accent {
+  border-color: rgba(244, 185, 66, 0.8);
+  color: #ffe066;
+}
+
+.s4-choice-btn.is-muted:disabled {
+  opacity: 0.55;
+  cursor: default;
+  border-style: dashed;
 }
 
 .s4-item {

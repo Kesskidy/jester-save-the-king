@@ -1,7 +1,9 @@
 import { animate, createTimer, type JSAnimation } from 'animejs';
 import { asset } from '../../engine/assets';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
+import { createGameStore } from '../../engine/state';
 import type { LabDemo } from '../../engine/types';
+import { mountPouchHud, type PouchHudHandle } from '../../ui/pouch-hud';
 import {
   BANQUET_ORDER_SPICES,
   checkPadlock,
@@ -27,10 +29,12 @@ function boxStyle(b: LayerBox): string {
 }
 
 export function createOfficeS1Demo(): LabDemo {
+  const store = createGameStore('lab-office-s1-v1');
   let rootEl: HTMLElement | null = null;
   let rafId = 0;
   let cleanups: Array<() => void> = [];
   let anims: JSAnimation[] = [];
+  let pouchHud: PouchHudHandle | null = null;
 
   function play(target: Element, params: Parameters<typeof animate>[1]): JSAnimation {
     const a = animate(target, { ...params, duration: motionDuration(Number(params.duration ?? 400)) });
@@ -106,6 +110,13 @@ export function createOfficeS1Demo(): LabDemo {
     const statusEl = root.querySelector<HTMLElement>('[data-slot="status"]')!;
     const doorway = root.querySelector<HTMLElement>('[data-slot="doorway"]')!;
     const exitEl = root.querySelector<HTMLElement>('[data-slot="exit"]')!;
+
+    store.reset({ currentRoom: 'room1', inventory: [], evidence: [], notebook: [] });
+    pouchHud = mountPouchHud(scene, {
+      store,
+      closeLabel: 'Retour à l’office ×',
+      onBeforeOpen: () => closeZoom(),
+    });
     // Lueur de bougie : le pointeur (ou l'élément focalisé au clavier) éclaire un petit cercle.
     const light = (x: number, y: number): void => {
       const r = scene.getBoundingClientRect();
@@ -173,11 +184,14 @@ export function createOfficeS1Demo(): LabDemo {
         <button type="button" class="lab-btn is-primary" data-slot="take-vial">Prendre le flacon</button>`);
       setStatus('Un poinçon sous le flacon : un croissant de lune et le chiffre III.');
       panel.querySelector<HTMLElement>('[data-slot="take-vial"]')!.addEventListener('click', () => {
+        const vialRect = panel.querySelector('img')?.getBoundingClientRect() ?? hot('salle1_obj_flacon').getBoundingClientRect();
         inventory.add('Flacon vide (preuve)');
         inventory.add('Carnet : poinçon (croissant de lune, III)');
         renderInventory();
+        store.addNotebookEntry('poincon-iii');
         hot('salle1_obj_flacon').hidden = true;
         closeZoom();
+        pouchHud?.flyToPouch({ fromEl: vialRect, entryId: 'flacon-vide' });
         setStatus('Flacon vide gardé comme preuve. Le poinçon (croissant de lune, III) est noté dans le carnet.', 'ok');
       });
     });
@@ -322,6 +336,7 @@ export function createOfficeS1Demo(): LabDemo {
         inventory.add('Tige à crochet');
         renderInventory();
         play(hot('salle1_obj_coffret'), { scale: [1, 1.06, 1], duration: 400 });
+        pouchHud?.flyToPouch({ fromEl: hot('salle1_obj_coffret'), entryId: 'tige-crochet' });
         setStatus('Clac ! Le cadenas cède. Tu récupères une tige terminée par un crochet.', 'ok');
       });
     }
@@ -350,6 +365,8 @@ export function createOfficeS1Demo(): LabDemo {
     function openDoor(): void {
       doorOpen = true;
       inventory.delete('Clé du couloir'); // objet consommé
+      store.consumeItem('cle-couloir');
+      pouchHud?.jigglePouch('out');
       renderInventory();
       const door = hot('salle1_obj_porte');
       door.setAttribute('aria-label', 'Porte ouverte');
@@ -522,10 +539,14 @@ export function createOfficeS1Demo(): LabDemo {
         phase = 'won';
         inventory.delete('Tige à crochet'); // objet consommé
         inventory.add('Clé du couloir');
+        store.consumeItem('tige-crochet');
         renderInventory();
         hint.textContent = 'La clé est à toi !';
         setStatus('Clé du couloir récupérée ! Clique sur la porte pour l’ouvrir.', 'ok');
-        play(hot('salle1_obj_porte'), { scale: [1, 1.03, 1], duration: 500, delay: 700 }).then(closeZoom);
+        play(hot('salle1_obj_porte'), { scale: [1, 1.03, 1], duration: 500, delay: 700 }).then(() => {
+          closeZoom();
+          pouchHud?.flyToPouch({ fromEl: hot('salle1_obj_porte'), entryId: 'cle-couloir' });
+        });
       }
 
       // --- Décor du mini-jeu : dessous de porte dessiné par l'équipe Mul. Le calque « avant » (planches + murs)
@@ -606,12 +627,14 @@ export function createOfficeS1Demo(): LabDemo {
       boxOpen = true;
       inventory.add('Tige à crochet');
       renderInventory();
+      pouchHud?.flyToPouch({ fromEl: hot('salle1_obj_coffret'), entryId: 'tige-crochet' });
       setStatus('Raccourci : tu as la tige à crochet. Clique sur la porte.');
     });
     listen(root.querySelector<HTMLElement>('[data-action="give-key"]')!, 'click', () => {
       if (doorOpen) return;
       inventory.add('Clé du couloir');
       renderInventory();
+      pouchHud?.flyToPouch({ fromEl: hot('salle1_obj_porte'), entryId: 'cle-couloir' });
       setStatus('Raccourci : tu as la clé du couloir. Clique sur la porte pour l’ouvrir.');
     });
     listen(root.querySelector<HTMLElement>('[data-action="reset"]')!, 'click', () => {
@@ -624,6 +647,8 @@ export function createOfficeS1Demo(): LabDemo {
 
   function unmount(): void {
     cancelAnimationFrame(rafId);
+    pouchHud?.destroy();
+    pouchHud = null;
     for (const a of anims) a.pause();
     anims = [];
     for (const fn of cleanups) fn();

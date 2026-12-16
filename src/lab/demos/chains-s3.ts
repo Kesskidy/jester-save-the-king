@@ -10,8 +10,10 @@ import {
   type ChainSpriteSet,
 } from '../../engine/chain';
 import { motionDuration } from '../../engine/motion';
+import { createGameStore } from '../../engine/state';
 import type { LabDemo, ShieldId } from '../../engine/types';
 import { checkSeating } from '../../puzzles/seating';
+import { mountPouchHud, type PouchHudHandle } from '../../ui/pouch-hud';
 
 const SHIELD_META: Record<ShieldId, { label: string; src: string }> = {
   sanglier: { label: 'Sanglier', src: asset('salle3/salle3_obj_bouclier-sanglier.webp') },
@@ -94,8 +96,10 @@ interface ShieldBody {
 }
 
 export function createChainsS3Demo(): LabDemo {
+  const store = createGameStore('lab-chains-s3-v1');
   let backChainsRenderer: ChainCanvasRenderer | null = null;
   let sealChainsRenderer: ChainCanvasRenderer | null = null;
+  let pouchHud: PouchHudHandle | null = null;
   let rootEl: HTMLElement | null = null;
   let physicsRafId = 0;
   let activeTimelines: Array<{ pause(): void }> = [];
@@ -248,6 +252,19 @@ export function createChainsS3Demo(): LabDemo {
 
     const arena = root.querySelector<HTMLElement>('[data-slot="arena"]');
     const canvas = root.querySelector<HTMLCanvasElement>('[data-slot="canvas"]');
+
+    store.reset({
+      currentRoom: 'room3',
+      inventory: ['plan-table'],
+      evidence: ['flacon-vide', 'registre-reserve'],
+      notebook: ['poincon-iii', 'plan-table'],
+    });
+    if (arena) {
+      pouchHud = mountPouchHud(arena, {
+        store,
+        closeLabel: 'Retour à la salle des armes ×',
+      });
+    }
     const sealCanvas = root.querySelector<HTMLCanvasElement>('[data-slot="seal-canvas"]');
     const chestImg = root.querySelector<HTMLImageElement>('[data-slot="chest-img"]');
     const chestOpenBack = root.querySelector<HTMLImageElement>('[data-slot="chest-open-back"]');
@@ -1186,17 +1203,12 @@ export function createChainsS3Demo(): LabDemo {
         if (collectedLoot.has(lootId)) return;
         collectedLoot.add(lootId);
         btn.disabled = true;
-        const takeAnim = animate(btn, {
-          y: [0, -28],
-          scale: [1, 1.15],
-          opacity: [1, 0],
-          duration: motionDuration(260),
-          ease: 'outQuad',
-          onComplete: () => {
-            btn.hidden = true;
-          },
+        const fromRect = btn.getBoundingClientRect();
+        btn.hidden = true;
+        pouchHud?.flyToPouch({
+          fromEl: fromRect,
+          entryId: lootId as 'manivelle' | 'cle-cachots' | 'registre-rondes',
         });
-        activeTimelines.push(takeAnim);
         const remaining = 3 - collectedLoot.size;
         const label = LOOT_LABELS[lootId] ?? lootId;
         setStatus(
@@ -1341,6 +1353,8 @@ export function createChainsS3Demo(): LabDemo {
   function unmount(): void {
     stopAnimations();
     window.cancelAnimationFrame(physicsRafId);
+    pouchHud?.destroy();
+    pouchHud = null;
     for (const fn of cleanups) fn();
     cleanups = [];
     backChainsRenderer?.destroy();
