@@ -219,6 +219,13 @@ export function createKitchenS2Demo(): LabDemo {
           </div>
           <!-- Double visuel discret du sifflotement quand il travaille dos tourné (les ! et colère sont déjà dans les vidéos) -->
           <div class="s2-bubble" data-slot="bubble" style="left:${chef.x + chef.w * 0.72}%;top:${chef.y - 3}%" aria-hidden="true">♪ ♫</div>
+          <!-- le Bouffon, dessiné AVANT le tonneau pour passer derrière lui -->
+          <div class="s1-layer s2-jester" data-slot="jester" aria-hidden="true" style="${boxStyle(ROOM2_LAYOUT.salle2_perso_bouffon_cache)}">
+            <img src="${asset('salle2/salle2_perso_bouffon-cache.webp')}" alt="" draggable="false">
+          </div>
+          <div class="s1-layer s2-jester-run" data-slot="jester-run" aria-hidden="true" hidden style="${boxStyle(ROOM2_LAYOUT.salle2_perso_bouffon_fuite)}">
+            <img src="${asset('salle2/salle2_perso_bouffon-fuite.webp')}" alt="" draggable="false">
+          </div>
           ${hot('salle2_obj_tonneau', 'Se cacher derrière le tonneau (Espace)', 'hide')}
           <div class="s2-hidden-tag">Caché derrière le tonneau</div>
           <div class="s2-alert" data-slot="alert" role="alert" hidden></div>
@@ -463,9 +470,27 @@ export function createKitchenS2Demo(): LabDemo {
     document.addEventListener('visibilitychange', onVisibility);
     cleanups.push(() => document.removeEventListener('visibilitychange', onVisibility));
 
+    /** Le Bouffon : accroupi derrière le tonneau quand il est caché, sinon parti lire (hors du tonneau). */
+    let jesterShown = true;
+    function syncJester(): void {
+      if (hidden === jesterShown) return;
+      jesterShown = hidden;
+      const el = $('jester');
+      if (hidden) play(el, { y: ['30%', '-4%', '0%'], opacity: [0, 1], duration: 420, ease: 'outQuad' });
+      else play(el, { y: ['0%', '30%'], opacity: [1, 0], duration: 260, ease: 'inQuad' });
+    }
+    /** Repéré : il détale vers l'entrée de service, les mains sur la tête. */
+    function runAway(): void {
+      const el = $('jester-run');
+      el.hidden = false;
+      play(el, { x: ['0%', '-290%'], duration: 1300, delay: 250, ease: 'inQuad' });
+      play(el.querySelector('img')!, { y: ['0%', '-5%'], rotate: [-3, 3], duration: 160, loop: 8, alternate: true, ease: 'outSine' });
+    }
+
     function renderPanel(): void {
       panelEl.hidden = panel === null;
       scene.classList.toggle('is-hidden', hidden);
+      syncJester();
       if (!panel) {
         panelEl.innerHTML = '';
         return;
@@ -588,6 +613,7 @@ export function createKitchenS2Demo(): LabDemo {
         switchClip('angry', 'angry', { startAt: 0.25 });
       }
       play(scene, { x: [0, -8, 8, -5, 0], duration: 350 });
+      runAway();
       setStatus(`Repéré ! ${reason}`, 'err');
 
       // Laisse le temps au Maître Queux d'exploser de colère avant d'afficher l'écran d'expulsion
@@ -607,6 +633,7 @@ export function createKitchenS2Demo(): LabDemo {
         caughtTimer = null;
       }
       outEl.hidden = true;
+      $('jester-run').hidden = true;
       hidden = true;
       running = true;
       startWorkingCycle();

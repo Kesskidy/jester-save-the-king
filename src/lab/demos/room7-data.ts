@@ -12,12 +12,13 @@ export const ROOM7_LAYOUT = {
   echanson: { x: 28.4, y: 18, w: 9.5, h: 46 },
   connetable: { x: 59.5, y: 19, w: 18.9, h: 46 },
   chambellan: { x: 77.5, y: 17, w: 12.5, h: 48 },
-  bouffon: { x: 24, y: 48, w: 15, h: 46 },
+  // premier plan, de dos face à la cour, cadré à mi-corps (jambes hors champ), tête sous celles des suspects
+  bouffon: { x: 14, y: 47, w: 32, h: 60 },
   flaque: { x: 33, y: 86, w: 22, h: 9 },
 } satisfies Record<string, LayerBox>;
 
 /** Point de la déchirure sur la cape du Chambellan (en % de sa boîte) : cible du raccord du lambeau. */
-export const CAPE_TEAR = { x: 72, y: 70 };
+export const CAPE_TEAR = { x: 19, y: 84 };
 
 /** Zone verte de la jauge (fraction de la piste) et vitesse de l'aiguille (aller simple en s). */
 export const PIROUETTE_ZONE = { from: 0.33, to: 0.67 };
@@ -68,7 +69,9 @@ export const SUSPECTS: Readonly<Record<SuspectId, SuspectData>> = {
   echanson: {
     name: 'Le Grand Échanson',
     detail: 'Une tache de vin rouge sur la manche.',
-    deposition: '« Je sers la carafe, donc c’est forcément moi ! »',
+    // renvoie à l’ordre de réquisition : la carafe est passée par l’office « à l’insu du Grand Échanson »
+    deposition:
+      '« Je sers la carafe, donc c’est forcément moi ! Mais je le jure : on me l’a prise à la cave avant le banquet, sur ordre écrit… et rendue déjà pleine ! »',
     face: 'salle7/salle7_perso_echanson-visage-panique.webp',
     faceAfter: 'salle7/salle7_perso_echanson-visage-soulage.webp',
   },
