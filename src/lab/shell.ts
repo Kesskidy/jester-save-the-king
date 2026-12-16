@@ -14,9 +14,11 @@ import { createOfficeS1Demo } from './demos/office-s1';
 import { createPouchCraftDemo } from './demos/pouch-craft';
 import { createPuppetCaesarS4Demo } from './demos/puppet-caesar-s4';
 import { createStealthReflexDemo } from './demos/stealth-reflex-s2-s7';
+import { createUiKitDemo } from './demos/ui-kit';
 
 export function mountLabShell(container: HTMLElement): void {
   const demos: LabDemo[] = [
+    createUiKitDemo(),
     createOfficeS1Demo(),
     createKitchenS2Demo(),
     createCookS2Demo(),

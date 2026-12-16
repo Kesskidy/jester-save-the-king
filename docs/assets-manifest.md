@@ -11,10 +11,17 @@
 ## `public/assets/common/` (UI, personnages récurrents, sons communs)
 
 ### Interface & personnages
-- `common_ui_carnet.webp` — Icône / couverture du Carnet du Bouffon
-- `common_ui_parchemin.webp` — Fond de modale document (lisible, fort contraste)
-- `common_ui_inventaire-slot.webp` — Emplacement d'objet dans la barre d'inventaire
-- `common_ui_bougie.webp` — Bougie du chrono (base + cire)
+- ✅ `common_ui_bourse-icone.webp` — Icône sac/bourse du Bouffon (HUD bas-gauche)
+- ✅ `common_ui_inventaire-fond-sac.webp` / `common_ui_inventaire-top.webp` — Vue intérieure bourse + main
+- ✅ `common_ui_fermer.webp` — Bouton fermer pierre/or (256×256, réservé aux vues plein écran)
+- ✅ `common_ui_son-on.webp` / `common_ui_son-off.webp` — Bouton son cor médiéval actif / coupé (256×256, HUD haut-droite)
+- ✅ `common_ui_carnet-icone.webp` — Icône du carnet libre du Bouffon (calepin cuir vert forêt, plume et grelot)
+- ✅ `common_ui_carnet-ouvert.webp` — Carnet libre ouvert en **simple page** verticale (gros plan zoomé & scrollable)
+- ✅ Chrono bougie en 4 calques superposés (côté droit) :
+  - `common_ui_bougie-socle.webp` — Bougeoir en laiton (fixe en bas)
+  - `common_ui_bougie-corps.webp` — Colonne cylindrique de cire (masquée/translatée vers le bas sans écrasement)
+  - `common_ui_bougie-sommet.webp` — Sommet fondu + coulures de cire + mèche (glisse sans couture sur la colonne)
+  - `common_ui_bougie-flamme.webp` — Flamme dorée détourée (posée sur la mèche, vacillement CSS + halo radial)
 - `common_ui_coeur-plein.webp` / `common_ui_coeur-vide.webp` — Cœurs de patience royale
 - `common_perso_rat-neutre.webp` / `common_perso_rat-indice.webp` — Compagnon rat (bulle d'indices)
 - `common_perso_bouffon.webp` — Portrait / silhouette du Bouffon

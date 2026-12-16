@@ -1,0 +1,933 @@
+/* ============================================================================
+ * HUD UNIFIÉ DU JEU (Inventaire + Carnet libre + Son/Volume + Chrono Bougie)
+ * Toutes les animations n'utilisent que transform et opacity (60 fps).
+ * ============================================================================ */
+
+/* ---------- 1. Bouton fermer de la bourse (icône common_ui_fermer.webp) ---------- */
+.pouch-hud-close.ui-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: var(--z-close);
+  width: clamp(36px, 4.2%, 48px);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* ---------- 1b. Dock bas-gauche ordonné : [Bourse] [Carnet] [Outils contextuels] ---------- */
+.hud-dock-left {
+  position: absolute;
+  left: 2%;
+  bottom: 2.8%;
+  width: 96%;
+  z-index: var(--z-hud);
+  display: flex;
+  align-items: flex-end;
+  gap: 1.25%;
+  pointer-events: none;
+}
+
+.hud-dock-left[hidden] {
+  display: none;
+}
+
+.hud-dock-left > .pouch-hud-btn,
+.hud-dock-left > .notebook-hud-btn,
+.hud-dock-left > .hud-dock-tool,
+.hud-dock-left > .s4-wheel-hud-btn {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  flex: none;
+  pointer-events: auto;
+}
+
+.hud-dock-left > .pouch-hud-btn {
+  width: 6.67%;
+}
+
+.hud-dock-left > .notebook-hud-btn {
+  width: 6.5%;
+}
+
+.hud-dock-left > .hud-dock-tool,
+.hud-dock-left > .s4-wheel-hud-btn {
+  width: 6.15%;
+}
+
+/* ---------- 2. Bouton Carnet libre du joueur (bas-gauche, à côté de la bourse) ---------- */
+.notebook-hud-btn {
+  position: absolute;
+  left: 9.6%;
+  bottom: 2.8%;
+  width: 6.24%;
+  aspect-ratio: 240 / 256;
+  z-index: var(--z-hud);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.78));
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.notebook-hud-btn[hidden] {
+  display: none;
+}
+
+.notebook-hud-btn:hover,
+.notebook-hud-btn:focus-visible {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 12px rgba(244, 185, 66, 0.9));
+}
+
+.notebook-hud-btn:focus-visible {
+  outline: 2px solid var(--ui-gold-bright);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.notebook-hud-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.notebook-clear-btn[hidden] {
+  display: none;
+}
+
+.notebook-hud-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ui-gold-bright);
+  border: 2px solid #16181e;
+  box-shadow: 0 0 8px var(--ui-gold);
+  pointer-events: none;
+}
+
+.notebook-hud-badge[hidden] {
+  display: none;
+}
+
+/* ---------- 3. Modale Carnet libre (gros plan zoomé en haut, page physique scrollable, clic dehors pour fermer) ---------- */
+.notebook-modal {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-notebook);
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  padding: 2.5% 0;
+  background: rgba(8, 10, 14, 0.74);
+  cursor: pointer;
+}
+
+.notebook-modal[hidden] {
+  display: none;
+}
+
+.notebook-viewport {
+  width: min(64%, 740px);
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  cursor: default;
+  border-radius: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(229, 177, 58, 0.55) rgba(18, 21, 26, 0.35);
+}
+
+.notebook-viewport::-webkit-scrollbar {
+  width: 8px;
+}
+
+.notebook-viewport::-webkit-scrollbar-track {
+  background: rgba(18, 21, 26, 0.35);
+  border-radius: 8px;
+}
+
+.notebook-viewport::-webkit-scrollbar-thumb {
+  background: rgba(229, 177, 58, 0.55);
+  border-radius: 8px;
+}
+
+/* Feuille physique entière (960×1433) : le scroll déplace l'asset + le texte ensemble */
+.notebook-sheet {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 960 / 1433;
+  container-type: inline-size;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.82));
+}
+
+.notebook-page-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  display: block;
+}
+
+.notebook-page-inner {
+  position: absolute;
+  inset: 4.5% 10.5% 11.5% 22%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4cqw;
+}
+
+.notebook-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 1.2cqw;
+  border-bottom: 1.5px solid rgba(74, 46, 22, 0.25);
+  flex: none;
+}
+
+.notebook-page-title {
+  margin: 0;
+  font-family: var(--font-ui-display);
+  font-size: clamp(14px, 2.5cqw, 20px);
+  font-weight: 700;
+  color: #3b2310;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.notebook-page-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.notebook-saved-tag {
+  font-family: var(--font-ui-body);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6a5337;
+}
+
+.notebook-saved-tag.is-full {
+  color: #9c2020;
+  font-weight: 700;
+}
+
+.notebook-clear-btn {
+  appearance: none;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(92, 54, 24, 0.35);
+  background: rgba(92, 54, 24, 0.08);
+  color: #5c3618;
+  font-family: var(--font-ui-body);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.notebook-clear-btn:hover,
+.notebook-clear-btn:focus-visible {
+  background: rgba(168, 42, 42, 0.14);
+  border-color: #8f2222;
+  color: #7c1818;
+}
+
+.notebook-clear-btn.is-confirm {
+  background: #9c2020;
+  border-color: #6b1111;
+  color: #fff6e8;
+}
+
+.notebook-editor-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Textarea bornée à la hauteur physique de la page (overflow: hidden) — typo proportionnelle au carnet zoomé */
+.notebook-textarea,
+.notebook-caret-mirror {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0.6cqw 0.4cqw;
+  border: 0;
+  box-sizing: border-box;
+  font-family: var(--font-rp-hand);
+  font-size: clamp(18px, 3.1cqw, 25px);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.notebook-textarea {
+  position: relative;
+  z-index: 1;
+  display: block;
+  resize: none;
+  outline: none;
+  overflow: hidden;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(1.5em - 1px),
+    rgba(96, 67, 36, 0.13) calc(1.5em - 1px) 1.5em
+  );
+  color: #241509;
+  caret-color: #6d2e14;
+}
+
+.notebook-textarea::placeholder {
+  color: rgba(74, 52, 31, 0.46);
+  font-family: var(--font-ui-body);
+  font-size: 14px;
+  font-style: italic;
+}
+
+.notebook-caret-mirror {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* ---------- 4. Contrôle Son On/Off + Slider au hover (haut-droite) ---------- */
+.audio-hud-wrap {
+  position: absolute;
+  top: 2.4%;
+  right: 2%;
+  z-index: var(--z-audio);
+  display: flex;
+  align-items: center;
+  flex-direction: row-reverse;
+  gap: 8px;
+  /* Empêche la zone invisible du tiroir fermé d'intercepter les clics ou d'ouvrir le slider par erreur */
+  pointer-events: none;
+}
+
+.audio-hud-wrap[hidden] {
+  display: none;
+}
+
+.audio-hud-wrap.is-open,
+.audio-hud-wrap:focus-within {
+  pointer-events: auto;
+}
+
+.audio-hud-btn {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: clamp(38px, 3.4vw, 48px);
+  height: clamp(38px, 3.4vw, 48px);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.75));
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.audio-hud-btn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.audio-hud-btn:hover,
+.audio-hud-btn:focus-visible {
+  transform: scale(1.07);
+  filter: drop-shadow(0 0 10px rgba(244, 185, 66, 0.85));
+}
+
+.audio-hud-btn:focus-visible {
+  outline: 2px solid var(--ui-gold-bright);
+  outline-offset: 3px;
+}
+
+/* Tiroir slider qui s'ouvre doucement vers la gauche au survol du bouton ou au focus */
+.audio-hud-drawer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(58, 64, 74, 0.96), rgba(30, 34, 42, 0.98));
+  border: 2px solid var(--ui-gold-deep);
+  box-shadow:
+    inset 0 0 0 1px rgba(229, 177, 58, 0.25),
+    0 6px 16px rgba(0, 0, 0, 0.72);
+  opacity: 0;
+  transform: translateX(12px) scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.audio-hud-wrap:focus-within .audio-hud-drawer,
+.audio-hud-wrap.is-open .audio-hud-drawer {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+  pointer-events: auto;
+}
+
+.audio-hud-slider {
+  appearance: none;
+  width: 92px;
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--ui-gold) 0%,
+    var(--ui-gold) var(--vol-pct, 75%),
+    #181b21 var(--vol-pct, 75%),
+    #181b21 100%
+  );
+  border: 1px solid rgba(229, 177, 58, 0.45);
+  cursor: pointer;
+}
+
+.audio-hud-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff5c0, var(--ui-gold) 65%, var(--ui-gold-deep));
+  border: 1.5px solid #16181e;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.audio-hud-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff5c0, var(--ui-gold) 65%, var(--ui-gold-deep));
+  border: 1.5px solid #16181e;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.audio-hud-pct {
+  min-width: 34px;
+  text-align: right;
+  font-family: var(--font-ui-body);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-gold-bright);
+}
+
+/* ---------- 5. Chrono Bougie verticale à calques (bas-droite) ---------- */
+.candle-hud {
+  position: absolute;
+  right: 0.35%;
+  bottom: 1.8%;
+  z-index: var(--z-hud);
+  width: clamp(78px, 7.6%, 112px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.candle-hud[hidden] {
+  display: none;
+}
+
+.candle-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 180 / 420;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
+}
+
+/* Halo chaleureux qui suit la flamme (centré sur la mèche à 42,15 %) */
+.candle-halo {
+  position: absolute;
+  left: 42.15%;
+  top: 3%;
+  width: 115%;
+  aspect-ratio: 1;
+  margin-left: -57.5%;
+  z-index: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 224, 128, 0.44) 0%,
+    rgba(244, 162, 54, 0.18) 42%,
+    rgba(244, 162, 54, 0) 72%
+  );
+  transform: translate3d(0, var(--crown-y, 0px), 0) scale(var(--flame-scale, 1));
+  opacity: var(--flame-opacity, 1);
+  pointer-events: none;
+}
+
+/* Masque vertical de la colonne de cire : centrée sur la coupelle (41,47 %), glisse sans s'écraser */
+.candle-wax-viewport {
+  position: absolute;
+  left: 27.72%;
+  width: 27.5%;
+  top: 22.48%;
+  bottom: 27.52%;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 0 0 45% 45% / 0 0 4px 4px;
+}
+
+.candle-wax-column {
+  position: absolute;
+  inset: 0;
+  transform: translate3d(0, var(--crown-y, 0px), 0);
+}
+
+.candle-wax-img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+}
+
+/* Sommet fondu + coulures + mèche : recouvre exactement la largeur du fût (87 % utiles → 31,6 % de scène) */
+.candle-crown {
+  position: absolute;
+  left: 25.67%;
+  width: 31.6%;
+  top: 17.08%;
+  height: 9.64%;
+  z-index: 3;
+  transform: translate3d(0, var(--crown-y, 0px), 0);
+}
+
+.candle-crown-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Flamme animée centrée sur la mèche (42,15 %) */
+.candle-flame-track {
+  position: absolute;
+  left: 32.8%;
+  width: 18.7%;
+  top: 5.68%;
+  height: 12.75%;
+  z-index: 4;
+  transform: translate3d(0, var(--crown-y, 0px), 0);
+}
+
+.candle-flame-inner {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 92%;
+  opacity: var(--flame-opacity, 1);
+  transform: scale(var(--flame-scale, 1));
+}
+
+.candle-flame-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transform-origin: 50% 92%;
+  animation: candle-flicker 2.1s ease-in-out infinite;
+}
+
+/* Filet de fumée discret à 00:00 (centré sur la mèche) */
+.candle-smoke {
+  position: absolute;
+  left: 32.8%;
+  width: 18.7%;
+  top: 4.5%;
+  height: 14%;
+  z-index: 4;
+  transform: translate3d(0, var(--crown-y, 0px), 0);
+  opacity: var(--smoke-opacity, 0);
+  transition: opacity 0.4s ease;
+}
+
+.candle-smoke svg {
+  width: 100%;
+  height: 100%;
+  animation: candle-smoke-drift 2.8s ease-in-out infinite;
+}
+
+/* Bougeoir / socle fixe tout en bas (derrière le fût qui entre dans la coupelle) */
+.candle-holder {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 29.9%;
+  z-index: 1;
+}
+
+.candle-holder-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Petit indicateur numérique MM:SS centré sous le fût de la bougie (41,47 % × 2 = 82,94 %), sans fond ni contour */
+.candle-digital {
+  align-self: flex-start;
+  width: 82.94%;
+  text-align: center;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-parchment);
+  font-family: var(--font-ui-body);
+  font-size: clamp(11px, 1vw, 13.5px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  line-height: 1.25;
+  text-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.95),
+    0 0 2px rgba(0, 0, 0, 0.95);
+}
+
+.candle-hud.is-warn .candle-digital {
+  color: var(--ui-gold-bright);
+}
+
+.candle-hud.is-critical .candle-digital {
+  color: #ffc2c2;
+  text-shadow:
+    0 0 8px rgba(185, 36, 36, 0.85),
+    0 2px 5px rgba(0, 0, 0, 0.95);
+  animation: candle-urgent-pulse 1.1s ease-in-out infinite;
+}
+
+.candle-hud.is-out .candle-digital {
+  color: var(--ui-crimson-soft);
+}
+
+@keyframes candle-flicker {
+  0%,
+  100% {
+    transform: scaleX(1) scaleY(1) rotate(-1.5deg);
+    opacity: 0.98;
+  }
+  28% {
+    transform: scaleX(0.94) scaleY(1.06) rotate(2deg);
+    opacity: 1;
+  }
+  56% {
+    transform: scaleX(1.04) scaleY(0.95) rotate(-2.5deg);
+    opacity: 0.92;
+  }
+  80% {
+    transform: scaleX(0.97) scaleY(1.04) rotate(1.2deg);
+    opacity: 1;
+  }
+}
+
+@keyframes candle-smoke-drift {
+  0%,
+  100% {
+    transform: translateY(0) scaleX(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translateY(-4px) scaleX(1.08);
+    opacity: 0.35;
+  }
+}
+
+@keyframes candle-urgent-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notebook-hud-btn,
+  .audio-hud-btn,
+  .audio-hud-drawer,
+  .candle-smoke {
+    transition: none;
+  }
+
+  .candle-flame-art,
+  .candle-smoke svg,
+  .candle-hud.is-critical .candle-digital {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * 6. PAGE DÉDIÉE UI & HUD (Charte + Prévisualisation 16:9 interactive)
+ * ============================================================================ */
+.uikit-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.uikit-scene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background:
+    radial-gradient(ellipse at 52% 40%, rgba(124, 86, 40, 0.22), rgba(14, 16, 22, 0.94) 68%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.02) 0 1px,
+      transparent 1px 64px
+    ),
+    #14171f;
+  overflow: hidden;
+}
+
+.uikit-stage-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.36;
+  filter: blur(1px) brightness(0.75);
+  pointer-events: none;
+}
+
+.uikit-center-sandbox {
+  position: absolute;
+  inset: 10% 13% 16% 18%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.uikit-center-sandbox > * {
+  pointer-events: auto;
+}
+
+.uikit-sample-bubble-wrap {
+  max-width: 460px;
+  width: 100%;
+}
+
+.uikit-sample-item-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 520px;
+  width: 100%;
+}
+
+.uikit-sample-item-card img {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.72));
+}
+
+/* Modale flottante (clic dehors) vs plein écran (avec icône fermer) */
+.uikit-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  background: rgba(8, 10, 14, 0.74);
+  cursor: pointer;
+}
+
+.uikit-overlay[hidden] {
+  display: none;
+}
+
+.uikit-overlay.is-fullscreen {
+  background: linear-gradient(180deg, #1b1f27, #11141a);
+  cursor: default;
+}
+
+.uikit-overlay-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 4;
+}
+
+/* Vue Charte UI complète (scrollable) */
+.uikit-spec {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 22px 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-content: start;
+  background: #13161d;
+}
+
+.uikit-spec[hidden] {
+  display: none;
+}
+
+.uikit-spec-card {
+  padding: 16px 18px;
+  border-radius: 8px;
+  background: rgba(30, 34, 42, 0.92);
+  border: 1.5px solid rgba(229, 177, 58, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.uikit-spec-card.is-wide {
+  grid-column: 1 / -1;
+}
+
+.uikit-spec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid rgba(229, 177, 58, 0.2);
+  padding-bottom: 6px;
+}
+
+.uikit-spec-head h3 {
+  margin: 0;
+  font-family: var(--font-ui-display);
+  font-size: 16px;
+  color: var(--ui-gold-bright);
+}
+
+.uikit-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.uikit-swatch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: rgba(15, 18, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+}
+
+.uikit-swatch i {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: block;
+}
+
+.uikit-typo-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: rgba(15, 18, 24, 0.65);
+}
+
+.uikit-typo-meta {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ui-gold);
+}
+
+.uikit-icons-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.uikit-icon-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ui-text-muted);
+}
+
+.uikit-icon-demo img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.uikit-candle-layers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.uikit-layer-chip {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(15, 18, 24, 0.72);
+  border: 1px dashed rgba(229, 177, 58, 0.35);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ui-text-muted);
+}
+
+.uikit-layer-chip strong {
+  display: block;
+  color: var(--ui-gold-bright);
+  margin-bottom: 3px;
+}
+
+.uikit-scrub-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ui-text-muted);
+}
+
+.uikit-scrub-label input[type='range'] {
+  width: 110px;
+  accent-color: var(--ui-gold);
+}

@@ -295,6 +295,8 @@ function renderInspectionContent(id: PouchEntryId, isBilletDecoded = false): str
         <div class="pouch-inspect-object" data-inspect-card>
           <img class="pouch-inspect-sprite" src="${asset('salle1/salle1_obj_flacon.webp')}" alt="" draggable="false" />
           <div class="pouch-inspect-detail">
+            <span class="pouch-inspect-kicker">Preuve · Pièce à conviction</span>
+            <h3>${id === 'flacon-vide' ? 'Flacon de belladone vide' : 'Second flacon de belladone'}</h3>
             <div class="pouch-hallmark" aria-label="Poinçon croissant de lune et chiffre romain III">☽ III</div>
             <p>${
               id === 'flacon-vide'
@@ -308,6 +310,8 @@ function renderInspectionContent(id: PouchEntryId, isBilletDecoded = false): str
         <div class="pouch-inspect-object" data-inspect-card>
           <img class="pouch-inspect-sprite" src="${asset('salle5/salle5_obj_lambeau-bleu.webp')}" alt="" draggable="false" />
           <div class="pouch-inspect-detail">
+            <span class="pouch-inspect-kicker">Preuve · Pièce à conviction</span>
+            <h3>Lambeau de tissu bleu roi</h3>
             <p>Un <b>lambeau de velours bleu roi</b> arraché à un clou dans le boyau secret. L’ourlet porte une broderie dorée de haut dignitaire.</p>
           </div>
         </div>`;
@@ -344,8 +348,9 @@ function renderInspectionContent(id: PouchEntryId, isBilletDecoded = false): str
       return `
         <div class="pouch-inspect-object" data-inspect-card>
           <div class="pouch-inspect-detail">
+            <span class="pouch-inspect-kicker">Preuve · Pièce à conviction</span>
             <div class="pouch-hallmark">⚜</div>
-            <h3>${ITEM_VISUALS[id].label}</h3>
+            <h3>Sceau taché de poudre d’or</h3>
             <p>Le <b>sceau officiel du Chambellan</b>. Sa gravure est encore maculée de la même <b>poudre d’or</b> que le livre de comptes falsifié.</p>
           </div>
         </div>`;

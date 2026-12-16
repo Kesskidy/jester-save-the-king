@@ -16,7 +16,7 @@ import {
   DEFAULT_PUPPET_TRACK_CONFIG,
   type PuppetTrackSnapshot,
 } from '../../puzzles/puppet-show';
-import { mountPouchHud, type PouchHudHandle } from '../../ui/pouch-hud';
+import { CLOSE_ICON_SRC, mountPouchHud, type PouchHudHandle } from '../../ui/pouch-hud';
 import type { LayerBox } from './room1-layout';
 import {
   AFTER_LINE,
@@ -270,7 +270,9 @@ export function createCellS4Demo(): LabDemo {
           <!-- Atelier RP de déchiffrement : table de pierre + roue en laiton 2 calques + papier froissé (si possédé) + plume -->
           <div class="s4-cipher-stage" data-slot="cipher-modal" hidden role="dialog" aria-modal="true" aria-label="Table de déchiffrement de l'Apothicaire">
             <img class="s4-table-bg" src="${TABLE_PIERRE_SRC}" alt="" draggable="false" />
-            <button type="button" class="lab-btn is-primary s4-table-close" data-action="close-cipher">Retour au cachot ×</button>
+            <button type="button" class="ui-close-btn s4-table-close" data-action="close-cipher" aria-label="Retour au cachot" title="Retour au cachot (Échap)">
+              <img src="${CLOSE_ICON_SRC}" alt="" draggable="false" />
+            </button>
 
             <div class="s4-table-left">
               <div class="s4-brass-wheel" data-slot="wheel" tabindex="0" role="slider" aria-label="Roue de déchiffrement : tourne le disque intérieur (souris, doigt ou flèches ← →)" aria-valuemin="-13" aria-valuemax="13" aria-valuenow="0">
@@ -1193,7 +1195,6 @@ export function createCellS4Demo(): LabDemo {
       zoom.hidden = false;
       zoom.innerHTML = `<div class="s4-gravure-zoom" data-inspect-card>
           <img class="s4-gravure-img" src="${GRAVURE_LUNES_SRC}" alt="Gravures à la craie : croissant flèche gauche et fiole, demi-lune flèche droite V, pleine lune flèche gauche IX" draggable="false" />
-          <button type="button" class="lab-btn s4-gravure-close" data-action="close-zoom" aria-label="Fermer">×</button>
         </div>`;
       const card = zoom.querySelector<HTMLElement>('[data-inspect-card]');
       if (card) play(card, { scale: [0.9, 1], opacity: [0, 1], duration: 220, ease: 'outBack' });
@@ -1204,7 +1205,6 @@ export function createCellS4Demo(): LabDemo {
       if (phase === 'show') return;
       zoom.hidden = false;
       zoom.innerHTML = `<div class="s4-chalk-zoom is-stone" data-inspect-card>
-          <button type="button" class="lab-btn s4-cipher-close" data-action="close-zoom" aria-label="Fermer">×</button>
           <h3>Griffonnage dans la pierre</h3>
           <p class="s4-graffiti-code">VII – II – IX</p>
           <p class="s4-chalk-note">Gratté à l’ongle par un ancien prisonnier… Sans doute un vieux compte de jours (ou une fausse piste).</p>

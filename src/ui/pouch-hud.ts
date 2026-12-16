@@ -12,10 +12,13 @@ import {
 } from './pouch-inventory';
 
 export const POUCH_ICON_SRC = asset('common/common_ui_bourse-icone.webp');
+export const CLOSE_ICON_SRC = asset('common/common_ui_fermer.webp');
 
 export interface PouchHudOptions {
   store: GameStore;
-  /** Texte du bouton de sortie de la bourse (défaut : 'Retour ×') */
+  /** Conteneur où monter le bouton sac (défaut : sceneEl ; permet de l'insérer dans le dock bas-gauche du HUD) */
+  buttonParent?: HTMLElement;
+  /** Libellé accessible du bouton de fermeture de la bourse (défaut : 'Fermer le sac') */
   closeLabel?: string;
   /** Permet de bloquer temporairement l'ouverture (ex. mini-jeu actif) */
   canOpen?: () => boolean;
@@ -68,7 +71,7 @@ function resolveSpriteSrc(entryId?: PouchEntryId, explicitSrc?: string): string 
  */
 export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): PouchHudHandle {
   const { store } = options;
-  const closeLabel = options.closeLabel ?? 'Retour ×';
+  const closeLabel = (options.closeLabel ?? 'Fermer le sac').replace(/\s*[×✕]\s*$/, '').trim() || 'Fermer le sac';
 
   let pouchHandle: PouchInventoryHandle | null = null;
   let anims: JSAnimation[] = [];
@@ -94,10 +97,12 @@ export function mountPouchHud(sceneEl: HTMLElement, options: PouchHudOptions): P
   modalEl.setAttribute('aria-label', 'Sac et main du Bouffon');
   modalEl.innerHTML = `
     <div class="pouch-hud-host" data-slot="host"></div>
-    <button type="button" class="lab-btn is-primary pouch-hud-close" data-action="close-pouch">${closeLabel}</button>
+    <button type="button" class="ui-close-btn pouch-hud-close" data-action="close-pouch" aria-label="${closeLabel}" title="${closeLabel} (Échap)">
+      <img src="${CLOSE_ICON_SRC}" alt="" draggable="false" />
+    </button>
   `;
 
-  sceneEl.appendChild(bagBtn);
+  (options.buttonParent ?? sceneEl).appendChild(bagBtn);
   sceneEl.appendChild(modalEl);
 
   const iconEl = bagBtn.querySelector<HTMLImageElement>('.pouch-hud-icon')!;
