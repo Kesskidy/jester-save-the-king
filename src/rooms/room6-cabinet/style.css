@@ -39,7 +39,9 @@
 .s1-panel:has(.s6-decree-zoom) {
   background: none;
   border: 0;
+  border-image: none;
   box-shadow: none;
+  filter: none;
   padding: 0;
   overflow: visible;
   max-height: 94%;

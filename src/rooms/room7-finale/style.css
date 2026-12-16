@@ -227,11 +227,16 @@
   align-items: center;
   gap: 12px;
   max-width: 660px;
-  padding: 24px 32px;
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(42, 46, 54, 0.96), rgba(18, 20, 26, 0.98));
-  border: 2px solid var(--ui-gold-deep);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88);
+  padding: 10px 18px;
+  border-style: solid;
+  border-width: 28px;
+  border-color: transparent;
+  border-image-source: var(--ui-frame-url);
+  border-image-slice: 112 fill;
+  border-image-repeat: stretch;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 20px 44px rgba(0, 0, 0, 0.88));
   font: 16.5px / 1.5 var(--font-ui-body);
 }
 

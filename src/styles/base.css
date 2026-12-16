@@ -358,13 +358,18 @@ img.s1-layer {
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 18px 22px;
+  padding: 10px 14px;
   max-width: min(92%, 680px);
   max-height: 92%;
-  border-radius: 10px;
-  background: linear-gradient(180deg, rgba(40, 44, 52, 0.97), rgba(20, 23, 30, 0.98));
-  border: 2px solid var(--ui-gold-deep);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+  border-style: solid;
+  border-width: 28px;
+  border-color: transparent;
+  border-image-source: var(--ui-frame-url);
+  border-image-slice: 112 fill;
+  border-image-repeat: stretch;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.86));
   color: var(--ui-text);
   overflow: auto;
 }
@@ -378,8 +383,10 @@ img.s1-layer {
 .s1-panel.is-bare {
   padding: 0;
   border: 0;
+  border-image: none;
   background: transparent;
   box-shadow: none;
+  filter: none;
   overflow: visible;
 }
 
