@@ -214,16 +214,61 @@
 .s6-gold.is-selected { outline: 3px solid #f4b942; outline-offset: 2px; }
 .s6-gold.is-dragging { opacity: 0.35; }
 
-.s6-chest-open { position: relative; width: min(260px, 38dvh); aspect-ratio: 600 / 670; }
-.s6-chest-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.s6-coffret-open-stage {
+  position: absolute;
+  pointer-events: none;
+}
+
+.s6-chest-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.s6-chest-layer.is-back {
+  z-index: 1;
+}
+
+.s6-chest-layer.is-front {
+  z-index: 3;
+}
+
 .s6-chest-layer,
-[data-hot="coffret"].is-open img { transform: scaleX(-1); }
-.s6-loot { position: absolute; filter: drop-shadow(0 3px 4px #0008); }
-.s6-loot.is-seal { left: 20%; top: 38%; width: 20%; rotate: -8deg; }
-.s6-loot.is-vial { left: 42%; top: 33%; width: 16%; }
-.s6-loot.is-order { left: 62%; top: 34%; width: 22%; rotate: 7deg; }
-.s6-loot-list { margin: 0; padding-left: 20px; text-align: left; font: 15px / 1.5 Georgia, serif; }
-.s1-hot.is-open img { position: absolute; inset: 0; }
+[data-hot="coffret"].is-open > img {
+  transform: scaleX(-1);
+}
+
+.s6-loot-btn {
+  appearance: none;
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.72));
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.s6-loot-btn img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.s6-loot-btn:hover,
+.s6-loot-btn:focus-visible {
+  transform: scale(1.14) translateY(-4%);
+  filter: drop-shadow(0 0 10px rgba(244, 185, 66, 0.92));
+}
+
+.s6-loot-btn.is-seal { left: 16%; top: 32%; width: 25%; rotate: -8deg; }
+.s6-loot-btn.is-vial { left: 41%; top: 27%; width: 21%; }
+.s6-loot-btn.is-order { left: 58%; top: 28%; width: 27%; rotate: 7deg; }
 
 .s6-bench-panel {
   position: relative;

@@ -495,77 +495,79 @@ function createRoom6(): RoomModule {
       hud.notify('Huit pièces d’or, un trébuchet, un coffret à 3 fentes. Trouve les 3 fausses pièces plus légères.');
     });
 
+    function renderOpenCofferInScene(animateReveal = false): void {
+      const chest = hot('coffret');
+      const evidence = store.get().evidence;
+      const lootItems: Array<{ id: 'sceau-or' | 'flacon-belladone-2' | 'ordre-requisition'; cls: string; file: string; label: string }> = [
+        { id: 'sceau-or', cls: 'is-seal', file: 'salle6_obj_sceau-or', label: 'Sceau du Chambellan maculé de poudre d’or' },
+        { id: 'flacon-belladone-2', cls: 'is-vial', file: 'salle6_obj_flacon-2', label: 'Second flacon de belladone ☾ III' },
+        { id: 'ordre-requisition', cls: 'is-order', file: 'salle6_obj_ordre-requisition', label: 'Ordre de réquisition' },
+      ];
+
+      const stageEl = document.createElement('div');
+      stageEl.className = 's1-layer s6-coffret-open-stage is-open';
+      stageEl.dataset.hot = 'coffret';
+      stageEl.setAttribute('style', boxStyle(ROOM6_LAYOUT.coffretOuvert));
+      stageEl.setAttribute('aria-label', 'Coffret ouvert');
+      stageEl.innerHTML = `
+        <img class="s6-chest-layer is-back" src="${asset('salle6/salle6_obj_coffret-ouvert-fond.webp')}" alt="" draggable="false">
+        ${lootItems
+          .filter((item) => !evidence.includes(item.id))
+          .map(
+            (item) => `
+          <button type="button" class="s6-loot-btn ${item.cls}" data-loot="${item.id}" aria-label="Prendre : ${item.label}" title="${item.label}">
+            <img src="${asset(`salle6/${item.file}.webp`)}" alt="" draggable="false">
+          </button>`,
+          )
+          .join('')}
+        <img class="s6-chest-layer is-front" src="${asset('salle6/salle6_obj_coffret-ouvert-devant.webp')}" alt="" draggable="false">
+      `;
+      chest.replaceWith(stageEl);
+
+      if (animateReveal) {
+        const loots = [...stageEl.querySelectorAll<HTMLElement>('.s6-loot-btn')];
+        if (loots.length > 0) {
+          track(animate(loots, { y: [26, 0], opacity: [0, 1], delay: stagger(motionDuration(120)), duration: motionDuration(420), ease: 'outBack' }));
+        }
+      }
+
+      for (const btn of stageEl.querySelectorAll<HTMLButtonElement>('[data-loot]')) {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const lootId = btn.dataset.loot as 'sceau-or' | 'flacon-belladone-2' | 'ordre-requisition' | undefined;
+          if (!lootId || store.get().evidence.includes(lootId)) return;
+          const rect = btn.getBoundingClientRect();
+          const imgSrc = btn.querySelector('img')?.src ?? '';
+          btn.remove();
+          store.addEvidence(lootId);
+          ctx.audio.playSfx('ramasser');
+          hud.pouch.flyToPouch({ fromEl: rect, src: imgSrc, addToStore: false });
+
+          const s = store.get().evidence;
+          if (s.includes('sceau-or') && s.includes('flacon-belladone-2') && s.includes('ordre-requisition')) {
+            rewardsTaken = true;
+            store.setFlag('room6.rewardsTaken', true);
+            void playChamberlain();
+          }
+        });
+      }
+    }
+
     function unlock(): void {
       boxOpen = true;
       store.setFlag('room6.boxOpen', true);
-      const chest = hot('coffret');
-      chest.classList.add('is-open');
-      chest.setAttribute('style', boxStyle(ROOM6_LAYOUT.coffretOuvert));
-      chest.setAttribute('aria-label', 'Coffret ouvert');
-      chest.innerHTML = `<img src="${asset('salle6/salle6_obj_coffret-ouvert-fond.webp')}" alt=""><img src="${asset('salle6/salle6_obj_coffret-ouvert-devant.webp')}" alt="">`;
       weights.forEach((w, i) => {
         if (w === FAKE_WEIGHT) loc[i] = 'gone';
       });
       closeZoom();
       ctx.audio.playSfx('cadenas');
-      track(animate(hot('coffret'), { scale: [1, 1.12, 1], duration: motionDuration(500), ease: 'outBack' }));
-      hud.notify('Clac ! Le coffret s’ouvre !', 'ok');
-      openRewards();
-    }
-
-    function openRewards(): void {
-      openZoom(
-        `<div class="s6-chest-open" aria-hidden="true">
-          <img class="s6-chest-layer" src="${asset('salle6/salle6_obj_coffret-ouvert-fond.webp')}" alt="">
-          <img class="s6-loot is-seal" src="${asset('salle6/salle6_obj_sceau-or.webp')}" alt="">
-          <img class="s6-loot is-vial" src="${asset('salle6/salle6_obj_flacon-2.webp')}" alt="">
-          <img class="s6-loot is-order" src="${asset('salle6/salle6_obj_ordre-requisition.webp')}" alt="">
-          <img class="s6-chest-layer" src="${asset('salle6/salle6_obj_coffret-ouvert-devant.webp')}" alt="">
-        </div>
-        <ul class="s6-loot-list">
-          <li>Le sceau du Chambellan, maculé de <b>poudre d’or</b></li>
-          <li>Un second flacon de belladone, <b>marqué ☾ III comme celui de l’office</b></li>
-          <li>Un <b>ordre de réquisition</b> au nom du Grand Échanson</li>
-        </ul>
-        <button type="button" class="lab-btn is-primary" data-slot="take">Tout prendre</button>`,
-      );
-      track(animate([...zoom.querySelectorAll('.s6-loot')], { y: [50, 0], opacity: [0, 1], delay: stagger(motionDuration(160)), duration: motionDuration(500), ease: 'outBack' }));
-      zoom.querySelector<HTMLElement>('[data-slot="take"]')!.addEventListener('click', takeRewards);
-    }
-
-    function takeRewards(): void {
-      if (rewardsTaken) return;
-      rewardsTaken = true;
-      store.setFlag('room6.rewardsTaken', true);
-      // Commit immédiat des 3 preuves (zéro perte en cas de F5 pendant l'animation échelonnée)
-      store.addEvidence('sceau-or');
-      store.addEvidence('flacon-belladone-2');
-      store.addEvidence('ordre-requisition');
-      ctx.audio.playSfx('ramasser');
-
-      const sealRect = zoom.querySelector('.is-seal')?.getBoundingClientRect() ?? hot('coffret').getBoundingClientRect();
-      const vialRect = zoom.querySelector('.is-vial')?.getBoundingClientRect() ?? hot('coffret').getBoundingClientRect();
-      const orderRect = zoom.querySelector('.is-order')?.getBoundingClientRect() ?? hot('coffret').getBoundingClientRect();
-      closeZoom();
-
-      hud.pouch.flyToPouch({ fromEl: sealRect, src: asset('salle6/salle6_obj_sceau-or.webp'), addToStore: false });
-      const t1 = window.setTimeout(() => {
-        if (!destroyed) hud.pouch.flyToPouch({ fromEl: vialRect, src: asset('salle6/salle6_obj_flacon-2.webp'), addToStore: false });
-      }, 150);
-      const t2 = window.setTimeout(() => {
-        if (!destroyed) hud.pouch.flyToPouch({ fromEl: orderRect, src: asset('salle6/salle6_obj_ordre-requisition.webp'), addToStore: false });
-      }, 300);
-      cleanups.push(() => {
-        window.clearTimeout(t1);
-        window.clearTimeout(t2);
-      });
-      void playChamberlain();
+      renderOpenCofferInScene(true);
+      track(animate(hot('coffret'), { scale: [1, 1.1, 1], duration: motionDuration(480), ease: 'outBack' }));
+      hud.notify('Clac ! Le coffret s’ouvre ! Récupère les trois preuves à l’intérieur.', 'ok');
     }
 
     listen(hot('coffret'), 'click', () => {
       if (!boxOpen) return openBench();
-      if (!rewardsTaken) return openRewards();
-      hud.notify('Le coffret est vide.');
     });
 
     async function playChamberlain(): Promise<void> {
@@ -646,10 +648,17 @@ function createRoom6(): RoomModule {
         });
     });
 
+    if (boxOpen) {
+      renderOpenCofferInScene(false);
+      if (rewardsTaken && !chamberlainLeft) {
+        void playChamberlain();
+      }
+    }
+
     if (chamberlainLeft) {
       hud.notify('Tu as toutes les preuves ! Emprunte le passage voûté à gauche vers la salle de banquet.');
     } else if (boxOpen && !rewardsTaken) {
-      hud.notify('Le coffret est ouvert : clique dessus pour récupérer les trois dernières preuves.');
+      hud.notify('Le coffret est ouvert : récupère les trois preuves à l’intérieur.');
     } else {
       hud.notify('Le cabinet du Chambellan. Un décret sur le bureau, un trébuchet, des pièces d’or… et un coffret verrouillé.');
     }
