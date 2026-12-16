@@ -1,6 +1,6 @@
 import { animate, createTimeline, createTimer, utils } from 'animejs';
 import { asset } from '../../engine/assets';
-import { motionDuration } from '../../engine/motion';
+import { motionDuration, prefersReducedMotion } from '../../engine/motion';
 import type { EvidenceId, LabDemo } from '../../engine/types';
 import { ITEM_VISUALS } from '../../ui/pouch-inventory';
 import {
@@ -50,6 +50,15 @@ const KING_FACE = {
 } as const;
 const HEART =
   '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21 2.6 11.6A5.6 5.6 0 0 1 12 4.2a5.6 5.6 0 0 1 9.4 7.4Z"/></svg>';
+
+/** Poses du Bouffon (vu de dos, face à la cour). */
+const JESTER_POSE = {
+  idle: 'common/common_perso_bouffon-dos.webp',
+  pirouette: 'salle7/salle7_perso_bouffon-pirouette.webp',
+  objection: 'salle7/salle7_perso_bouffon-objection.webp',
+  salut: 'salle7/salle7_perso_bouffon-salut.webp',
+} as const;
+type JesterPose = keyof typeof JESTER_POSE;
 
 const box = (b: LayerBox): string => `left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%`;
 /** Image avec placeholder au nom final si l'asset n'existe pas encore (bindPlaceholders). */
@@ -118,7 +127,9 @@ export function createBanquetS7Demo(): LabDemo {
           </div>
           <div class="s1-layer s7-cup" data-slot="cup" style="${box(ROOM7_LAYOUT.coupe)}">${art('salle7/salle7_obj_coupe.webp', 's7-art', 'Coupe du Roi')}</div>
           <div class="s1-layer s7-puddle" data-slot="puddle" hidden style="${box(ROOM7_LAYOUT.flaque)}">${art('salle7/salle7_fx_flaque-hypocras.webp', 's7-art')}</div>
-          <div class="s1-layer s7-jester" data-slot="jester" hidden style="${box(ROOM7_LAYOUT.bouffon)}">${art('salle7/salle7_perso_bouffon-pirouette.webp', 's7-art', 'Le Bouffon')}</div>
+          <div class="s1-layer s7-jester" data-slot="jester" hidden style="${box(ROOM7_LAYOUT.bouffon)}">
+            <div class="s7-jester-body" data-slot="jester-body"><img class="s7-art" data-slot="jester-img" src="${asset(JESTER_POSE.pirouette)}" alt="Le Bouffon" draggable="false"></div>
+          </div>
           <div class="s7-fly" data-slot="fly" hidden></div>
 
           <div class="s7-top">
@@ -129,9 +140,11 @@ export function createBanquetS7Demo(): LabDemo {
           <button type="button" class="lab-btn is-primary s7-twins" data-slot="twins" hidden>Présenter les flacons jumeaux à la cour</button>
 
           <div class="s7-gauge" data-slot="gauge" hidden>
-            <div class="s7-gauge-track" data-slot="track">
-              <span class="s7-gauge-zone" style="left:${PIROUETTE_ZONE.from * 100}%;width:${(PIROUETTE_ZONE.to - PIROUETTE_ZONE.from) * 100}%"></span>
-              <span class="s7-gauge-needle" data-slot="needle"></span>
+            <div class="s7-gauge-frame" style="background-image:url('${asset('salle7/salle7_ui_jauge-cadre.webp')}')">
+              <div class="s7-gauge-track" data-slot="track">
+                <span class="s7-gauge-zone" style="left:${PIROUETTE_ZONE.from * 100}%;width:${(PIROUETTE_ZONE.to - PIROUETTE_ZONE.from) * 100}%"></span>
+                <img class="s7-gauge-needle" data-slot="needle" src="${asset('salle7/salle7_ui_jauge-curseur.webp')}" alt="" draggable="false">
+              </div>
             </div>
             <button type="button" class="lab-btn is-primary s7-gauge-btn" data-slot="pirouette">PIROUETTE ! <small>(clic ou Espace dans le vert)</small></button>
             <small data-slot="attempts">Essais : 2 / 2</small>
@@ -181,6 +194,29 @@ export function createBanquetS7Demo(): LabDemo {
       track(animate(el, { x: [0, -amp, amp, -amp * 0.6, amp * 0.6, 0], duration: motionDuration(380), ease: 'inOutSine' }));
     }
 
+    // ── Le Bouffon au premier plan : respiration au repos, changement de pose avec un petit rebond
+    const jesterImg = slot<HTMLImageElement>('jester-img');
+    const jesterBody = slot('jester-body');
+    let jesterPose: JesterPose = 'pirouette';
+    for (const p of Object.values(JESTER_POSE)) new Image().src = asset(p); // préchargées : pas de clignotement
+    if (!prefersReducedMotion()) {
+      track(animate(jesterImg, { scaleY: [1, 1.018], scaleX: [1, 0.992], duration: 1700, ease: 'inOutSine', loop: true, alternate: true }));
+    }
+    /** Change de pose ; flip = tourné vers la gauche (les poses pointent vers la droite). */
+    function setPose(pose: JesterPose, flip = false): void {
+      jesterBody.classList.toggle('is-flip', flip);
+      if (pose === jesterPose) return;
+      jesterPose = pose;
+      jesterImg.src = asset(JESTER_POSE[pose]);
+      track(animate(jesterBody, { scaleY: [0.94, 1.03, 1], y: [0, -6, 0], duration: motionDuration(320), ease: 'outQuad' }));
+    }
+    /** Le Bouffon fait face au suspect : s'il est à sa gauche, il se retourne. */
+    function facesLeft(target: SuspectId): boolean {
+      const b = ROOM7_LAYOUT[target];
+      const j = ROOM7_LAYOUT.bouffon;
+      return b.x + b.w / 2 < j.x + j.w / 2;
+    }
+
     // ── Cœurs de patience et bougie
     function renderHearts(): void {
       slot('hearts').innerHTML = Array.from({ length: maxHearts }, (_, i) =>
@@ -216,7 +252,7 @@ export function createBanquetS7Demo(): LabDemo {
         if (needle >= 1) [needle, needleDir] = [1, -1];
         if (needle <= 0) [needle, needleDir] = [0, 1];
         const trackEl = slot('track');
-        slot('needle').style.transform = `translateX(${(needle * (trackEl.clientWidth - 6)).toFixed(1)}px)`;
+        slot('needle').style.transform = `translateX(${(needle * trackEl.clientWidth).toFixed(1)}px)`;
       }
       rafId = requestAnimationFrame(loop);
     }
@@ -279,9 +315,12 @@ export function createBanquetS7Demo(): LabDemo {
       busy = true;
       const jester = slot('jester');
       jester.hidden = false;
+      setPose('pirouette');
       await track(createTimeline()
-        // le Bouffon surgit du bord en tournoyant…
-        .add(jester, { x: ['-160%', '0%'], rotate: [0, 720], duration: motionDuration(800), ease: 'outQuad' })
+        // le Bouffon bondit du bord de la scène en arc, en tournant sur lui-même…
+        .add(jester, { x: ['-120%', '0%'], duration: motionDuration(700), ease: 'outQuad' })
+        .add(jester, { y: ['35%', '-10%', '0%'], rotate: [-12, 6, 0], duration: motionDuration(700), ease: 'outSine' }, '<<')
+        .add(jesterBody, { scaleX: [1, -1, 1], duration: motionDuration(700), ease: 'inOutSine' }, '<<')
         // …la coupe s'envole, la carafe bascule et se fracasse sur les dalles
         .add(slot('cup'), { x: '420%', y: '-260%', rotate: 540, opacity: 0, duration: motionDuration(700), ease: 'outQuad' }, '-=150')
         .add(slot('carafe'), { rotate: 110, x: '-60%', y: '160%', duration: motionDuration(550), ease: 'inQuad' }, '<<')
@@ -289,7 +328,8 @@ export function createBanquetS7Demo(): LabDemo {
         .add(slot('king'), { x: [0, -10, 10, -6, 0], duration: motionDuration(400) }, '<<'));
       slot('puddle').hidden = false;
       track(animate(slot('puddle'), { scale: [0.2, 1], opacity: [0, 1], duration: motionDuration(500), ease: 'outQuad' }));
-      track(animate(jester, { opacity: 0, x: '-140%', duration: motionDuration(500), delay: motionDuration(700), ease: 'inQuad' }));
+      // il retombe sur ses pieds, de dos, face au Roi furieux
+      setPose('idle');
       say(KING_LINES.saved, KING_FACE.colere, 'ok');
       await track(animate(slot('king'), { scale: [1, 1.04, 1], duration: motionDuration(2600) }));
       if (phase !== 'pirouette') return;
@@ -389,6 +429,8 @@ export function createBanquetS7Demo(): LabDemo {
       verdict = state;
       const s = SUSPECTS[suspect];
       busy = true;
+      const accusing = outcome === 'accusation' || outcome === 'guilty';
+      setPose('objection', facesLeft(accusing ? 'chambellan' : suspect));
       switch (outcome) {
         case 'cleared': {
           await flyEvidence(e, suspect, false);
@@ -425,6 +467,14 @@ export function createBanquetS7Demo(): LabDemo {
         }
       }
       refreshVerdict();
+      if (outcome === 'wrong' || outcome === 'defeat') {
+        // pris en faute, il rentre la tête dans les épaules
+        setPose('idle');
+        await track(animate(jesterBody, { scaleY: [1, 0.93, 1], y: [0, 8, 0], duration: motionDuration(600), ease: 'outQuad' }));
+      } else if (outcome !== 'guilty') {
+        await track(createTimer({ duration: motionDuration(500) }));
+        setPose('idle');
+      }
       busy = false;
       if (outcome === 'guilty') await arrest();
       if (outcome === 'defeat') {
@@ -445,6 +495,9 @@ export function createBanquetS7Demo(): LabDemo {
         ease: 'inOutSine',
       }));
       await track(animate(suspectEl('chambellan'), { rotate: [0, -6, 4, 0], duration: motionDuration(700) }));
+      // révérence du Bouffon devant la cour
+      setPose('salut');
+      await track(createTimer({ duration: motionDuration(1300) }));
       await finish('victoire');
     }
 
@@ -523,6 +576,8 @@ export function createBanquetS7Demo(): LabDemo {
       utils.set(slot('cup'), { opacity: 0 });
       utils.set(slot('carafe'), { opacity: 0 });
       slot('puddle').hidden = false;
+      slot('jester').hidden = false;
+      setPose('idle');
       startVerdict();
     });
     listen(q('[data-action="late"]'), 'click', () => {

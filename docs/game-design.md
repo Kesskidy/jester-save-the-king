@@ -244,7 +244,7 @@ Un paramètre d'URL (par exemple `?salle=5`) permet de lancer n'importe quelle s
   - **Dépositions et preuves attendues** :
     - **Maître Queux** : *« Cette cuisine est mon royaume, je n'ai jamais touché au vin du Roi ! »* → **Registre de la réserve** *(disculpé)*.
     - **Le Connétable** : *« J'ai le trousseau d'un homme qui garde ce château, qui m'accuse ? »* → **Registre des rondes** *(disculpé)*.
-    - **Le Grand Échanson** : *« Je sers la carafe, donc c'est forcément moi ! »* → **Ordre de réquisition falsifié** *(disculpé)*.
+    - **Le Grand Échanson** : *« Je sers la carafe, donc c'est forcément moi ! Mais je le jure : on me l'a prise à la cave avant le banquet, sur ordre écrit… et rendue déjà pleine ! »* → **Ordre de réquisition falsifié** *(disculpé)*.
     - **Le Chambellan (accusation finale)** : *« Où sont les preuves de ce bouffon ? »* → Le joueur doit présenter **trois preuves** :
       1. **Lambeau de tissu bleu** sur sa cape déchirée *(animation de raccord)* ;
       2. **Livre de comptes falsifié** *(le mobile)* ;

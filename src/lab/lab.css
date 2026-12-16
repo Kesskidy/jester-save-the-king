@@ -4039,13 +4039,13 @@ img.s1-layer {
   z-index: 7;
   left: 50%;
   top: 9%;
-  width: min(460px, 60%);
+  width: min(560px, 64%);
   translate: -50% 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
   align-items: center;
-  padding: 12px 14px;
+  padding: 22px 14px 12px;
   border-radius: 8px;
   background: rgba(20, 12, 6, 0.88);
   border: 2px solid #d9a441;
@@ -4065,22 +4065,27 @@ img.s1-layer {
 
 /* retour immédiat : l'aiguille figée vire au vert (touché) ou au rouge (raté) */
 .s7-gauge.is-hit .s7-gauge-needle {
-  background: #b6f0c0;
-  box-shadow: 0 0 12px #46be5a;
+  filter: drop-shadow(0 0 6px #46be5a) drop-shadow(0 0 3px #b6f0c0);
 }
 
 .s7-gauge.is-miss .s7-gauge-needle {
-  background: #ff8a7a;
-  box-shadow: 0 0 12px #d23a2a;
+  filter: drop-shadow(0 0 6px #d23a2a) drop-shadow(0 0 3px #ff8a7a);
+}
+
+/* cadre en bois doré (image) ; la fente rouge mesure 9,6 → 90,9 % en largeur, 35,5 → 70,2 % en hauteur */
+.s7-gauge-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1400 / 121;
+  background: center / 100% 100% no-repeat;
 }
 
 .s7-gauge-track {
-  position: relative;
-  width: 100%;
-  height: 26px;
-  border-radius: 13px;
-  background: #3a1c14;
-  overflow: hidden;
+  position: absolute;
+  left: 9.6%;
+  right: 9.1%;
+  top: 35.5%;
+  bottom: 29.8%;
 }
 
 .s7-gauge-zone {
@@ -4091,15 +4096,16 @@ img.s1-layer {
   border-inline: 2px solid #b6f0c0;
 }
 
+/* marotte : centrée sur la valeur, dépasse de la fente comme une aiguille */
 .s7-gauge-needle {
   position: absolute;
   left: 0;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  border-radius: 3px;
-  background: #f6e7c1;
-  box-shadow: 0 0 8px #f4b942;
+  bottom: -60%;
+  height: 340%;
+  width: auto;
+  translate: -50% 0;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.6));
+  pointer-events: none;
 }
 
 .s7-gauge-btn {
@@ -4256,4 +4262,76 @@ img.s1-layer {
 .s7-stats {
   font: 13px / 1.4 system-ui, sans-serif;
   color: #a8987a;
+}
+
+/* Le Bouffon au premier plan, de dos : ombre portée au sol, miroir quand il pointe vers la gauche */
+.s7-jester {
+  z-index: 4;
+  pointer-events: none;
+}
+
+.s7-jester::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: -1.5%;
+  height: 5%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.45), transparent);
+  z-index: -1;
+}
+
+.s7-jester-body {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+}
+
+.s7-jester-body.is-flip .s7-art {
+  rotate: y 180deg;
+}
+
+.s7-jester .s7-art {
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35));
+}
+
+/* Salle 2 : le Bouffon derrière le tonneau, puis en fuite */
+.s2-jester,
+.s2-jester-run {
+  pointer-events: none;
+}
+
+.s2-jester img,
+.s2-jester-run img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transform-origin: 50% 100%;
+}
+
+.s2-jester img {
+  animation: s2-jester-breathe 1.8s ease-in-out infinite alternate;
+}
+
+.s2-jester-run {
+  z-index: 5;
+}
+
+.s2-jester-run[hidden] {
+  display: none;
+}
+
+@keyframes s2-jester-breathe {
+  to {
+    transform: translateY(1.5%) scaleY(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s2-jester img {
+    animation: none;
+  }
 }

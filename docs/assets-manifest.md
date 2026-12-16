@@ -17,7 +17,9 @@
 - `common_ui_bougie.webp` — Bougie du chrono (base + cire)
 - `common_ui_coeur-plein.webp` / `common_ui_coeur-vide.webp` — Cœurs de patience royale
 - `common_perso_rat-neutre.webp` / `common_perso_rat-indice.webp` — Compagnon rat (bulle d'indices)
-- `common_perso_bouffon.webp` — Portrait / silhouette du Bouffon
+- ✅ Bouffon, découpé de la fiche perso : `common_perso_bouffon-face|trois-quarts|profil|dos.webp` + portraits ronds `common_perso_bouffon-visage-surpris|narquois|determine.webp`
+- ✅ Poses branchées : `salle2_perso_bouffon-fuite`, `salle2_perso_bouffon-cache`, `salle7_perso_bouffon-pirouette|objection|salut` (salle 7 : vu de dos, `common_perso_bouffon-dos` au repos)
+- ❌ `salle4_perso_bouffon-marionnette` *(prompt dans `Téléchargements/Escape Game Bouffon/bouffon/bouffon-nano-banana/`)* — on ne voit pas le Bouffon en salles 1, 3, 5 et 6
 
 ### Polices (`public/assets/common/fonts/`)
 - Police médiévale/parchemin (`.woff2`) — titres et documents
@@ -146,12 +148,13 @@
 - ✅ `salle7_perso_connetable.webp` *(anneau de clé vide)* + `-visage-bougon|penaud.webp`
 - ✅ `salle7_perso_echanson.webp` *(tache de vin sur la manche)* + `-visage-panique|soulage.webp`
 - ♻️ Maître Queux : `salle2/salle2_perso_chef-surpris.webp` réutilisé
-- ❌ `salle7_perso_chambellan.webp` *(de face, cape bleu roi déchirée)* + visages (sûr de lui / démasqué)
-- ❌ `salle7_perso_bouffon-pirouette.webp` *(le joueur n’apparaît nulle part ailleurs)*
-- ❌ `salle7_perso_roi-coupe.webp` *(bras levé, coupe aux lèvres)* + `salle7_obj_coupe.webp`
+- ✅ `salle7_perso_chambellan.webp` *(de face, déchirure en bas à gauche de la cape)*
+- ❌ `salle7_perso_chambellan-visage-sur|demasque.webp`
+- ✅ `salle7_perso_bouffon-pirouette|objection|salut.webp` *(de dos)*
+- ✅ `salle7_obj_coupe.webp`
 - ❌ `salle7_fx_flaque-hypocras.webp` *(carafe renversée sur les dalles)*
 - ❌ Fins : `salle7_fin_victoire.webp`, `salle7_fin_roi-effondre.webp`, `salle7_fin_cachot.webp`, `salle7_fin_temps-ecoule.webp`
-- ❌ Mini-jeu pirouette : `salle7_ui_jauge-cadre.webp` *(barre de bois dorée, fente vide ; la zone verte reste en CSS)* + `salle7_ui_jauge-curseur.webp` *(marotte de bouffon, pointe en bas)*
+- ✅ Mini-jeu pirouette : `salle7_ui_jauge-cadre.webp` *(barre de bois dorée, fente vide ; la zone verte reste en CSS)* + `salle7_ui_jauge-curseur.webp` *(marotte de bouffon, pointe en bas)*
 - Prompts Gemini de tous les ❌ salle 7 : `Téléchargements/salle7-nano-banana/` (hors dépôt)
 - `salle7_fx_pirouette.webp` / `salle7_fx_arrestation.webp`
 - `salle7_fond_fin-victoire.webp`
