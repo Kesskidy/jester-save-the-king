@@ -1146,3 +1146,26 @@
   width: 110px;
   accent-color: var(--ui-gold);
 }
+
+/* Modale de fin de chrono (avertissement sans pénalité pour les testeurs) */
+.timeout-card {
+  max-width: min(520px, 88cqw);
+  text-align: center;
+}
+
+.timeout-lead {
+  margin: 0;
+  font-size: clamp(14px, 1.85cqh, 17px);
+  line-height: 1.5;
+  color: var(--ui-text, #f3ede0);
+}
+
+.timeout-tester-note {
+  margin: 4px 0 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(229, 177, 58, 0.28);
+  font-size: clamp(11px, 1.45cqh, 13px);
+  line-height: 1.45;
+  font-style: italic;
+  color: var(--ui-text-muted, #c2b8a3);
+}

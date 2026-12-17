@@ -2,24 +2,50 @@ import './style.css';
 import { animate, stagger, utils } from 'animejs';
 import { asset } from '../../engine/assets';
 import { boxStyle, isEditableTarget } from '../../engine/dom';
-import { makeDraggable, type DraggableHandle } from '../../engine/drag';
 import { normalizeAngleDelta } from '../../engine/interactions';
 import { motionDuration, prefersReducedMotion } from '../../engine/motion';
 import type { GameContext, RoomModule } from '../../engine/types';
 import { checkCoffer, dealCoins, FAKE_WEIGHT, weigh, WEIGHINGS_PER_TRY } from '../../puzzles/coins';
 import { checkDialCode, DIAL_NOTCHES, dialDigit, NOTCH_DEG, snapDial } from '../../puzzles/dial';
-import { COFFER_CODE, COFFER_PLATE, COIN_NUMERALS, DECREE_HTML, ROOM6_LAYOUT } from './data';
+import { COFFER_CODE, COFFER_PLATE, COIN_ITEMS, DECREE_HTML, ROOM6_LAYOUT } from './data';
 
-type Zone = 'desk' | 'left' | 'right' | 'slot0' | 'slot1' | 'slot2';
+type Zone = 'drawer' | 'left' | 'right' | 'slot0' | 'slot1' | 'slot2';
 const SLOTS = ['slot0', 'slot1', 'slot2'] as const;
 const HOOK_ARM = 1053 / 2270;
-const PATINA = [0, -6, -11, -3, -14, -8, -1, -16];
+
+// Bornes du feutre rouge dans le tiroir (coordonnées normalisées 0..1)
+const FELT_Y_MIN = 0.30;
+const FELT_Y_MAX = 0.57;
+const COIN_RADIUS_X = 0.036;
+const COIN_RADIUS_Y = 0.125;
+
+interface DrawerCoinState {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
+
+function feltXBounds(y: number): [number, number] {
+  const t = Math.max(0, Math.min(1, (y - FELT_Y_MIN) / (FELT_Y_MAX - FELT_Y_MIN)));
+  const left = 0.175 - t * 0.045 + COIN_RADIUS_X;
+  const right = 0.825 + t * 0.045 - COIN_RADIUS_X;
+  return [left, right];
+}
+
+function initialDrawerPositions(): DrawerCoinState[] {
+  return COIN_ITEMS.map((_, i) => {
+    const x = 0.22 + (i / (COIN_ITEMS.length - 1)) * 0.56 + ((i % 2 === 0 ? -1 : 1) * 0.008);
+    const y = i % 2 === 0 ? 0.37 : 0.48;
+    return { x, y, vx: 0, vy: 0 };
+  });
+}
 
 function createRoom6(): RoomModule {
   let rootEl: HTMLElement | null = null;
   let cleanups: Array<() => void> = [];
-  let drags: DraggableHandle[] = [];
   let running: Array<{ pause(): unknown }> = [];
+  let rafId: number | null = null;
   let destroyed = false;
 
   function listen<K extends keyof HTMLElementEventMap>(
@@ -36,9 +62,11 @@ function createRoom6(): RoomModule {
     return a;
   }
 
-  function dropDrags(): void {
-    for (const d of drags) d.destroy();
-    drags = [];
+  function stopPhysics(): void {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
   }
 
   function mount(root: HTMLElement, ctx: GameContext): void {
@@ -57,13 +85,30 @@ function createRoom6(): RoomModule {
         initialState.evidence.includes('ordre-requisition'));
     let chamberlainLeft = store.getFlag('room6.chamberlainLeft') || rewardsTaken;
 
-    const loc: Array<Zone | 'gone'> = weights.map((w) => ((codeRevealed || boxOpen) && w === FAKE_WEIGHT ? 'gone' : 'desk'));
+    const loc: Zone[] = weights.map((w) => {
+      if (codeRevealed && w === FAKE_WEIGHT) {
+        return 'slot0'; // réassigné ci-dessous dans les 3 fentes
+      }
+      return 'drawer';
+    });
+    if (codeRevealed) {
+      let sIdx = 0;
+      weights.forEach((w, i) => {
+        if (w === FAKE_WEIGHT && sIdx < SLOTS.length) {
+          loc[i] = SLOTS[sIdx]!;
+          sIdx += 1;
+        }
+      });
+    }
+
+    const coinPos: DrawerCoinState[] = initialDrawerPositions();
     let weighingsLeft = WEIGHINGS_PER_TRY;
-    let selectedCoin: number | null = null;
     let tokens: HTMLElement[] = [];
-    let dragMoved = false;
     let checking = false;
     let benchSession = 0;
+    let draggingCoin: number | null = null;
+    let draggingInDrawer = false;
+    let activeDragCleanup: (() => void) | null = null;
     let dialDeg = 0;
     let entered: number[] = [];
     let leaving = false;
@@ -120,14 +165,6 @@ function createRoom6(): RoomModule {
     const exitHit = q('[data-slot="exit-hit"]');
     const hot = (key: string): HTMLElement => q(`[data-hot="${key}"]`);
 
-    if (boxOpen) {
-      const chest = hot('coffret');
-      chest.classList.add('is-open');
-      chest.setAttribute('style', boxStyle(ROOM6_LAYOUT.coffretOuvert));
-      chest.setAttribute('aria-label', 'Coffret ouvert');
-      chest.innerHTML = `<img src="${asset('salle6/salle6_obj_coffret-ouvert-fond.webp')}" alt=""><img src="${asset('salle6/salle6_obj_coffret-ouvert-devant.webp')}" alt="">`;
-    }
-
     hud.setRoomHooks({
       onBeforeOpenOverlay: () => closeZoom(),
     });
@@ -135,128 +172,628 @@ function createRoom6(): RoomModule {
     function closeZoom(): void {
       benchSession += 1;
       checking = false;
-      dropDrags();
-      selectedCoin = null;
+      activeDragCleanup?.();
+      activeDragCleanup = null;
+      draggingCoin = null;
+      draggingInDrawer = false;
+      stopPhysics();
+      tokens = [];
       zoom.hidden = true;
       zoom.innerHTML = '';
     }
 
-    function openZoom(html: string, wide = false, cls = '', showClose = true): void {
+    function openFramelessZoom(html: string): void {
       closeZoom();
-      const closeHtml = showClose
-        ? `<button type="button" class="lab-btn s1-close" aria-label="Fermer">${cls ? '×' : 'Fermer'}</button>`
-        : '';
-      zoom.innerHTML = `<div class="s1-panel${wide ? ' is-wide' : ''}${cls ? ` ${cls}` : ''}">${html}${closeHtml}</div>`;
+      zoom.innerHTML = `<div class="s1-panel s6-frameless-panel">${html}</div>`;
       zoom.hidden = false;
-      zoom.querySelector<HTMLElement>('.s1-close')?.addEventListener('click', closeZoom);
     }
 
     listen(zoom, 'click', (e) => {
-      if (e.target === zoom) closeZoom();
+      const target = e.target as HTMLElement;
+      if (target === zoom || target.classList.contains('s6-frameless-panel') || target.classList.contains('s6-bench-rp') || target.classList.contains('s6-bench-top')) {
+        closeZoom();
+      }
     });
 
     listen(window, 'keydown', (e) => {
       if (isEditableTarget(e.target) || hud.isAnyOverlayOpen()) return;
       if (e.key === 'Escape' && !zoom.hidden) {
+        const noteOverlay = zoom.querySelector<HTMLElement>('[data-slot="note-overlay"]');
+        if (noteOverlay) {
+          noteOverlay.remove();
+          e.preventDefault();
+          return;
+        }
         e.preventDefault();
         closeZoom();
       }
     });
 
+    // --- Décret royal ---
     listen(hot('decret'), 'click', () => {
-      openZoom(
-        `<div class="s6-decree-zoom">
+      openFramelessZoom(`
+        <div class="s6-decree-zoom">
           <img class="s6-decree-sheet" src="${asset('salle6/salle6_ui_decret-grand.webp')}" alt="" draggable="false">
           <div class="s6-decree-copy">${DECREE_HTML}</div>
-        </div>`,
-        false,
-        '',
-        false,
-      );
+        </div>
+      `);
       ctx.audio.playSfx('r06-parchment');
       store.addNotebookEntry('decret-royal');
-      hud.notify('Un audit demain matin… voilà pourquoi le Chambellan devait faire taire le Roi ce soir.');
+      hud.notify('Un audit demain matin… Les fausses pièces sont plus légères que l’or pur.');
     });
 
     const inSlots = (): number[] => SLOTS.map((s) => loc.indexOf(s)).filter((i) => i >= 0);
     const coinsIn = (z: Zone): number[] => loc.flatMap((l, i) => (l === z ? [i] : []));
     const zq = (s: string): HTMLElement | null => zoom.querySelector<HTMLElement>(`[data-slot="${s}"]`);
 
-    function openBench(): void {
-      openZoom(
-        `<img class="s6-frieze" src="${asset('salle6/salle6_ui_frise.webp')}" alt="">
-        <div class="s6-bench">
-          <section class="s6-trebuchet" aria-label="Trébuchet" style="background-image:linear-gradient(#12060799, #120607d9), url('${asset('salle6/salle6_obj_tenture.webp')}')">
-            <h3 class="s6-plaque">Le trébuchet du Trésor</h3>
-            <div class="s6-scale">
-              <img class="s6-socle" src="${asset('salle6/salle6_obj_balance-socle.webp')}" alt="">
-              <span class="s6-tally" data-slot="tally" aria-hidden="true">${'<i></i>'.repeat(WEIGHINGS_PER_TRY)}</span>
-              <img class="s6-beam" data-slot="beam" src="${asset('salle6/salle6_obj_balance-fleau.webp')}" alt="">
-              <div class="s6-pan is-left" data-slot="pan-left" data-dropzone="left" data-zone="left" role="button" tabindex="0" aria-label="Plateau gauche"><img class="s6-pan-art" src="${asset('salle6/salle6_obj_balance-plateau-gauche.webp')}" alt=""><div class="s6-pan-coins" data-coins="left"></div></div>
-              <div class="s6-pan is-right" data-slot="pan-right" data-dropzone="right" data-zone="right" role="button" tabindex="0" aria-label="Plateau droit"><img class="s6-pan-art" src="${asset('salle6/salle6_obj_balance-plateau-droit.webp')}" alt=""><div class="s6-pan-coins" data-coins="right"></div></div>
-            </div>
-            <p class="s6-scale-caption" data-slot="caption" aria-live="polite"></p>
-            <div class="s6-scale-btns">
-              <button type="button" class="lab-btn is-primary" data-slot="weigh">Peser</button>
-              <button type="button" class="lab-btn" data-slot="empty">Vider les plateaux</button>
-              <button type="button" class="lab-btn" data-slot="rearm">Réinitialiser</button>
-            </div>
-          </section>
-          <section class="s6-coffer" data-slot="coffer" aria-label="Coffret à contrepoids">
-            <h3 class="s6-plaque">Le coffret à contrepoids</h3>
-            <img class="s6-coffer-art" data-slot="coffer-art" src="${asset('salle6/salle6_obj_coffret.webp')}" alt="Coffret du Chambellan">
-            <div class="s6-slots">${SLOTS.map((s, i) => `<div class="s6-slot" data-dropzone="${s}" data-zone="${s}" data-coins="${s}" role="button" tabindex="0" aria-label="Fente ${i + 1} du coffret"></div>`).join('')}</div>
-            <div class="s6-dial-zone" data-slot="dial-zone"></div>
-          </section>
-          <section class="s6-bench-desk" data-dropzone="desk" data-zone="desk" role="button" tabindex="0" aria-label="Bureau" style="background-image:linear-gradient(#0000, #0004), url('${asset('salle6/salle6_ui_bureau.webp')}')">
-            ${COIN_NUMERALS.map((_, i) => `<div class="s6-home" data-coins="home${i}"></div>`).join('')}
-          </section>
-        </div>`,
-        true,
-        's6-bench-panel',
-      );
-      zoom.querySelector<HTMLElement>('.s6-bench-panel')!.style.backgroundImage = `linear-gradient(#140b06e8, #140b06f2), url('${asset('salle6/salle6_ui_bureau.webp')}')`;
-      tokens = COIN_NUMERALS.map((n, i) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 's6-gold';
-        b.dataset.coin = String(i);
-        b.textContent = n;
-        b.setAttribute('aria-label', `Pièce ${n}`);
-        b.style.setProperty('--patina', `${PATINA[i]}deg`);
-        drags.push(
-          makeDraggable(b, {
-            id: String(i),
-            mode: 'ghost',
-            onStart: () => { dragMoved = false; },
-            onMove: () => { dragMoved = true; },
-            onDrop: (p) => { if (p.dropzoneId) moveCoin(i, p.dropzoneId as Zone); },
-          }),
-        );
-        return b;
-      });
-      zq('weigh')!.addEventListener('click', weighNow);
-      zq('empty')!.addEventListener('click', emptyPans);
-      zq('rearm')!.addEventListener('click', rearm);
-      placeTokens();
-      refreshScale();
-      if (codeRevealed && !boxOpen) showDial(false);
+    function openNoteOverlay(): void {
+      if (zoom.querySelector('[data-slot="note-overlay"]')) return;
+      ctx.audio.playSfx('r06-parchment');
+      const overlay = document.createElement('div');
+      overlay.className = 's6-note-overlay';
+      overlay.dataset.slot = 'note-overlay';
+      overlay.innerHTML = `
+        <div class="s6-note-zoom">
+          <img class="s6-note-sheet" src="${asset('salle6/salle6_obj_papier-code.webp')}" alt="Billet du code" draggable="false">
+          <div class="s6-note-copy">
+            <span class="s6-note-code">${COFFER_PLATE}</span>
+          </div>
+        </div>
+      `;
+      overlay.addEventListener('click', () => overlay.remove());
+      zoom.appendChild(overlay);
+      track(animate(overlay.querySelector('.s6-note-zoom')!, { scale: [0.85, 1], opacity: [0, 1], duration: motionDuration(260), ease: 'outBack' }));
     }
 
-    function showDial(animated: boolean): void {
-      const zone = zq('dial-zone');
-      const coffer = zq('coffer');
-      if (!zone || !coffer) return;
-      coffer.classList.add('is-dial');
-      const numerals = Array.from({ length: DIAL_NOTCHES }, (_, d) => `<span style="--a:${d * NOTCH_DEG}deg">${d}</span>`).join('');
-      zone.innerHTML = `
-        <p class="s6-code-plate" data-slot="code-plate">${COFFER_PLATE}</p>
-        <div class="s6-dial-box">
-          <span class="s6-dial-marker" aria-hidden="true"></span>
-          <div class="s6-dial" data-slot="dial" role="slider" tabindex="0" aria-label="Cadran du coffret (flèches pour tourner, Entrée pour valider)" aria-valuemin="0" aria-valuemax="9">${numerals}</div>
-          <button type="button" class="s6-dial-knob" data-slot="dial-ok" aria-label="Valider le chiffre"></button>
+    function renderBoitierLayers(animateDrawer = false): void {
+      const box = zq('boitier');
+      if (!box) return;
+      box.classList.toggle('is-open', codeRevealed);
+      const artHost = zq('boitier-art');
+      if (!artHost) return;
+      if (codeRevealed) {
+        artHost.innerHTML = `
+          <img class="s6-boitier-layer is-back" src="${asset('salle6/salle6_obj_boitier-ouvert-back.webp')}" alt="Boîtier à contrepoids ouvert" draggable="false">
+          <button type="button" class="s6-peeking-note" data-slot="peeking-note" aria-label="Lire le billet du code dans le tiroir">
+            <img src="${asset('salle6/salle6_obj_papier-code.webp')}" alt="" draggable="false">
+            <span class="s6-peeking-code">${COFFER_PLATE}</span>
+          </button>
+          <img class="s6-boitier-layer is-front" src="${asset('salle6/salle6_obj_boitier-ouvert-front.webp')}" alt="" draggable="false">
+        `;
+        const noteBtn = zq('peeking-note');
+        noteBtn?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openNoteOverlay();
+        });
+        if (animateDrawer && noteBtn) {
+          track(animate(noteBtn, { y: [18, 0], opacity: [0, 1], duration: motionDuration(480), ease: 'outBack' }));
+        }
+      } else {
+        artHost.innerHTML = `
+          <img class="s6-boitier-layer is-back" src="${asset('salle6/salle6_obj_boitier-ferme.webp')}" alt="Boîtier à contrepoids fermé" draggable="false">
+        `;
+      }
+    }
+
+    function placeTokens(): void {
+      const drawerCoins = zq('drawer-coins');
+      tokens.forEach((t, i) => {
+        const l = loc[i]!;
+        const isSlot = l.startsWith('slot');
+        const isDrawer = l === 'drawer';
+        t.style.transform = '';
+        t.classList.toggle('is-in-slot', isSlot);
+        t.classList.toggle('is-in-pan', l === 'left' || l === 'right');
+        t.classList.toggle('is-in-drawer', isDrawer);
+
+        if (isDrawer) {
+          if (drawerCoins && t.parentElement !== drawerCoins) drawerCoins.appendChild(t);
+          const p = coinPos[i]!;
+          t.style.left = `${p.x * 100}%`;
+          t.style.top = `${p.y * 100}%`;
+        } else {
+          t.style.left = '';
+          t.style.top = '';
+          const host = zoom.querySelector<HTMLElement>(`[data-coins="${l}"]`);
+          if (host && t.parentElement !== host) host.appendChild(t);
+        }
+      });
+    }
+
+    function refreshScale(): void {
+      const tally = zq('tally');
+      if (tally) {
+        [...tally.children].forEach((d, k) => d.classList.toggle('is-on', k < weighingsLeft));
+      }
+      const btn = zq('weigh-action') as HTMLButtonElement | null;
+      if (btn) {
+        const isReset = weighingsLeft === 0;
+        btn.textContent = isReset ? 'Réinitialiser' : 'Peser';
+        btn.classList.toggle('is-reset', isReset);
+        btn.disabled = checking || codeRevealed;
+      }
+    }
+
+    function tilt(deg: number, ms: number, ease: string): void {
+      const beam = zq('beam');
+      if (!beam) return;
+      const dy = Math.sin((deg * Math.PI) / 180) * beam.offsetWidth * HOOK_ARM;
+      track(animate(beam, { rotate: deg, duration: motionDuration(ms), ease }));
+      track(animate(zq('pan-left')!, { y: -dy, duration: motionDuration(ms), ease }));
+      track(animate(zq('pan-right')!, { y: dy, duration: motionDuration(ms), ease }));
+    }
+
+    function levelBeam(): void {
+      tilt(0, 300, 'outQuad');
+      const c = zq('caption');
+      if (c) c.textContent = '';
+    }
+
+    function nudgeDrawerCoin(i: number, nx: number, ny: number, vx = 0, vy = 0): void {
+      const cy = Math.max(FELT_Y_MIN, Math.min(FELT_Y_MAX, ny));
+      const [minX, maxX] = feltXBounds(cy);
+      const cx = Math.max(minX, Math.min(maxX, nx));
+      coinPos[i] = { x: cx, y: cy, vx, vy };
+    }
+
+    function moveCoin(i: number, z: Zone, dropNorm?: { x: number; y: number; vx: number; vy: number }): void {
+      if (checking) return;
+      if (codeRevealed && (z.startsWith('slot') || loc[i]!.startsWith('slot'))) return;
+      const prev = loc[i]!;
+
+      if (z.startsWith('slot')) {
+        const occupant = loc.indexOf(z);
+        if (occupant >= 0 && occupant !== i) {
+          loc[occupant] = 'drawer';
+          nudgeDrawerCoin(occupant, 0.3 + Math.random() * 0.4, 0.42, (Math.random() - 0.5) * 0.2, 0.15);
+        }
+      }
+
+      const touchedPan = prev === 'left' || prev === 'right' || z === 'left' || z === 'right';
+      loc[i] = z;
+      if (z === 'drawer' && dropNorm) {
+        nudgeDrawerCoin(i, dropNorm.x, dropNorm.y, dropNorm.vx, dropNorm.vy);
+      } else if (z === 'drawer' && prev !== 'drawer') {
+        nudgeDrawerCoin(i, 0.25 + (i / 7) * 0.5, 0.42, 0, 0.08);
+      }
+
+      ctx.audio.playSfx('pieces', 0.28);
+      placeTokens();
+
+      if (z.startsWith('slot') && tokens[i]) {
+        const img = tokens[i]!.querySelector<HTMLElement>('img');
+        if (img) track(animate(img, { scale: [1.16, 1], duration: motionDuration(240), ease: 'outBack' }));
+      }
+      if (touchedPan) levelBeam();
+      refreshScale();
+
+      if (!codeRevealed && inSlots().length === SLOTS.length) {
+        void tryCoffer();
+      }
+    }
+
+    function startDrawerPhysics(): void {
+      stopPhysics();
+      let lastTs = performance.now();
+      const step = (now: number): void => {
+        if (destroyed || zoom.hidden) {
+          rafId = null;
+          return;
+        }
+        const dt = Math.min(0.033, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+
+        const drawerIds = loc.flatMap((l, i) => (l === 'drawer' && (draggingCoin !== i || draggingInDrawer) ? [i] : []));
+        // Frottement feutre (un peu plus résistant que la bourse)
+        const damp = Math.exp(-8.5 * dt);
+
+        for (const i of drawerIds) {
+          if (i === draggingCoin) continue;
+          const p = coinPos[i]!;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= damp;
+          p.vy *= damp;
+          if (Math.abs(p.vx) < 0.0015) p.vx = 0;
+          if (Math.abs(p.vy) < 0.0015) p.vy = 0;
+        }
+
+        // Séparation douce entre pièces (la pièce tenue repousse les autres en temps réel)
+        const minDx = COIN_RADIUS_X * 1.95;
+        const minDy = COIN_RADIUS_Y * 1.65;
+        for (let a = 0; a < drawerIds.length; a++) {
+          for (let b = a + 1; b < drawerIds.length; b++) {
+            const id1 = drawerIds[a]!;
+            const id2 = drawerIds[b]!;
+            const p1 = coinPos[id1]!;
+            const p2 = coinPos[id2]!;
+            const dx = (p2.x - p1.x) / minDx;
+            const dy = (p2.y - p1.y) / minDy;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < 1) {
+              const dist = Math.sqrt(distSq) || 0.01;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = (1 - dist) * 0.45;
+              const drag1 = id1 === draggingCoin;
+              const drag2 = id2 === draggingCoin;
+              const w1 = drag1 ? 0 : drag2 ? 1 : 0.5;
+              const w2 = drag2 ? 0 : drag1 ? 1 : 0.5;
+              p1.x -= nx * overlap * minDx * w1 * 2;
+              p1.y -= ny * overlap * minDy * w1 * 2;
+              p2.x += nx * overlap * minDx * w2 * 2;
+              p2.y += ny * overlap * minDy * w2 * 2;
+              if (drag1) {
+                p2.vx += nx * 0.35;
+                p2.vy += ny * 0.35;
+              } else if (drag2) {
+                p1.vx -= nx * 0.35;
+                p1.vy -= ny * 0.35;
+              }
+            }
+          }
+        }
+
+        // Contrainte dans les bords du feutre
+        for (const i of drawerIds) {
+          const p = coinPos[i]!;
+          if (p.y < FELT_Y_MIN) { p.y = FELT_Y_MIN; p.vy = Math.abs(p.vy) * 0.2; }
+          if (p.y > FELT_Y_MAX) { p.y = FELT_Y_MAX; p.vy = -Math.abs(p.vy) * 0.2; }
+          const [minX, maxX] = feltXBounds(p.y);
+          if (p.x < minX) { p.x = minX; p.vx = Math.abs(p.vx) * 0.2; }
+          if (p.x > maxX) { p.x = maxX; p.vx = -Math.abs(p.vx) * 0.2; }
+
+          const el = tokens[i];
+          if (el && el.parentElement === zq('drawer-coins')) {
+            el.style.left = `${p.x * 100}%`;
+            el.style.top = `${p.y * 100}%`;
+          }
+        }
+
+        rafId = requestAnimationFrame(step);
+      };
+      rafId = requestAnimationFrame(step);
+    }
+
+    function wireCoinDrag(btn: HTMLElement, coinIndex: number): void {
+      btn.addEventListener('pointerdown', (downEvent) => {
+        if (downEvent.button !== 0 || checking) return;
+        if (codeRevealed && loc[coinIndex]!.startsWith('slot')) return;
+        downEvent.preventDefault();
+        downEvent.stopPropagation();
+
+        activeDragCleanup?.();
+
+        const pointerId = downEvent.pointerId;
+        const startX = downEvent.clientX;
+        const startY = downEvent.clientY;
+        let prevX = startX;
+        let prevY = startY;
+        let prevT = performance.now();
+        let velX = 0;
+        let velY = 0;
+        let dragged = false;
+        let hoveredZone: HTMLElement | null = null;
+
+        const clearHover = (): void => {
+          hoveredZone?.classList.remove('is-s6-drop');
+          hoveredZone = null;
+        };
+
+        const findDropzone = (cx: number, cy: number): HTMLElement | null => {
+          const zones = [...zoom.querySelectorAll<HTMLElement>('[data-dropzone]')];
+          const order = (id: string): number => (id.startsWith('slot') ? 0 : id === 'left' || id === 'right' ? 1 : 2);
+          zones.sort((a, b) => order(a.dataset.dropzone ?? '') - order(b.dataset.dropzone ?? ''));
+          for (const z of zones) {
+            if (codeRevealed && (z.dataset.dropzone ?? '').startsWith('slot')) continue;
+            const r = z.getBoundingClientRect();
+            if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) return z;
+          }
+          return null;
+        };
+
+        const onMove = (e: PointerEvent): void => {
+          if (e.pointerId !== pointerId) return;
+          const now = performance.now();
+          const dt = Math.max(4, now - prevT) / 1000;
+          velX = velX * 0.5 + ((e.clientX - prevX) / dt) * 0.5;
+          velY = velY * 0.5 + ((e.clientY - prevY) / dt) * 0.5;
+          prevX = e.clientX;
+          prevY = e.clientY;
+          prevT = now;
+
+          if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 4) {
+            dragged = true;
+            draggingCoin = coinIndex;
+          }
+          if (!dragged) return;
+
+          const drawerStage = zq('drawer-stage');
+          const drawerCoins = zq('drawer-coins');
+          const dragLayer = zq('drag-layer');
+          const dr = drawerStage?.getBoundingClientRect();
+          const insideDrawer =
+            loc[coinIndex] === 'drawer' &&
+            dr !== undefined &&
+            e.clientY >= dr.top + dr.height * 0.16 &&
+            e.clientX >= dr.left &&
+            e.clientX <= dr.right;
+
+          if (insideDrawer && dr && drawerCoins) {
+            draggingInDrawer = true;
+            if (btn.parentElement !== drawerCoins) {
+              btn.classList.remove('is-lifted', 'is-in-slot', 'is-in-pan');
+              btn.classList.add('is-in-drawer');
+              drawerCoins.appendChild(btn);
+            }
+            const nx = (e.clientX - dr.left) / dr.width;
+            const ny = (e.clientY - dr.top) / dr.height;
+            nudgeDrawerCoin(coinIndex, nx, ny, 0, 0);
+            btn.style.left = `${coinPos[coinIndex]!.x * 100}%`;
+            btn.style.top = `${coinPos[coinIndex]!.y * 100}%`;
+            clearHover();
+          } else if (dragLayer) {
+            draggingInDrawer = false;
+            if (btn.parentElement !== dragLayer) {
+              btn.style.transform = '';
+              btn.classList.remove('is-in-slot', 'is-in-pan', 'is-in-drawer');
+              btn.classList.add('is-lifted');
+              dragLayer.appendChild(btn);
+            }
+            const r = dragLayer.getBoundingClientRect();
+            btn.style.left = `${e.clientX - r.left}px`;
+            btn.style.top = `${e.clientY - r.top}px`;
+
+            const hit = findDropzone(e.clientX, e.clientY);
+            const highlight = hit && hit.dataset.dropzone !== 'drawer' ? hit : null;
+            if (highlight !== hoveredZone) {
+              clearHover();
+              hoveredZone = highlight;
+              hoveredZone?.classList.add('is-s6-drop');
+            }
+          }
+        };
+
+        const cleanup = (): void => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          clearHover();
+          if (activeDragCleanup === cleanup) activeDragCleanup = null;
+        };
+
+        const onUp = (e: PointerEvent): void => {
+          if (e.pointerId !== pointerId) return;
+          cleanup();
+
+          if (!dragged) {
+            draggingCoin = null;
+            draggingInDrawer = false;
+            return;
+          }
+
+          btn.classList.remove('is-lifted');
+          const wasInDrawer = draggingInDrawer;
+          draggingCoin = null;
+          draggingInDrawer = false;
+
+          const drawerStage = zq('drawer-stage');
+          const hit = wasInDrawer ? drawerStage : findDropzone(e.clientX, e.clientY);
+          const zoneId = (hit?.dataset.dropzone as Zone | undefined) ?? 'drawer';
+
+          if (zoneId === 'drawer' && drawerStage) {
+            const dr = drawerStage.getBoundingClientRect();
+            const nx = (e.clientX - dr.left) / dr.width;
+            const ny = (e.clientY - dr.top) / dr.height;
+            const nvx = Math.max(-1.8, Math.min(1.8, velX / dr.width));
+            const nvy = Math.max(-1.8, Math.min(1.8, velY / dr.height));
+            if (loc[coinIndex] === 'drawer') {
+              nudgeDrawerCoin(coinIndex, nx, ny, nvx, nvy);
+              placeTokens();
+              ctx.audio.playSfx('pieces', 0.16);
+              return;
+            }
+            moveCoin(coinIndex, 'drawer', { x: nx, y: ny, vx: nvx, vy: nvy });
+            return;
+          }
+          moveCoin(coinIndex, zoneId);
+        };
+
+        activeDragCleanup = cleanup;
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+
+      // Double-clic rapide sur une pièce posée sur un plateau/slot -> retour dans le tiroir
+      btn.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        if (checking || loc[coinIndex] === 'drawer') return;
+        if (codeRevealed && loc[coinIndex]!.startsWith('slot')) return;
+        moveCoin(coinIndex, 'drawer');
+      });
+    }
+
+    function openBench(): void {
+      openFramelessZoom(`
+        <div class="s6-bench-rp" data-slot="bench-rp">
+          <div class="s6-bench-top">
+            <section class="s6-trebuchet-rp" aria-label="Trébuchet">
+              <div class="s6-scale">
+                <img class="s6-socle" src="${asset('salle6/salle6_obj_balance-socle.webp')}" alt="" draggable="false">
+                <span class="s6-tally" data-slot="tally" aria-hidden="true">${'<i></i>'.repeat(WEIGHINGS_PER_TRY)}</span>
+                <img class="s6-beam" data-slot="beam" src="${asset('salle6/salle6_obj_balance-fleau.webp')}" alt="" draggable="false">
+                <div class="s6-pan is-left" data-slot="pan-left" data-dropzone="left" aria-label="Plateau gauche">
+                  <img class="s6-pan-art" src="${asset('salle6/salle6_obj_balance-plateau-gauche.webp')}" alt="" draggable="false">
+                  <div class="s6-pan-coins" data-coins="left"></div>
+                </div>
+                <div class="s6-pan is-right" data-slot="pan-right" data-dropzone="right" aria-label="Plateau droit">
+                  <img class="s6-pan-art" src="${asset('salle6/salle6_obj_balance-plateau-droit.webp')}" alt="" draggable="false">
+                  <div class="s6-pan-coins" data-coins="right"></div>
+                </div>
+              </div>
+              <p class="s6-scale-caption" data-slot="caption" aria-live="polite"></p>
+              <button type="button" class="s6-weigh-btn" data-slot="weigh-action">Peser</button>
+            </section>
+
+            <section class="s6-boitier-rp" data-slot="boitier" aria-label="Boîtier à contrepoids">
+              <div class="s6-boitier-stage">
+                <div class="s6-boitier-art" data-slot="boitier-art"></div>
+                <div class="s6-ring-slot is-0" data-dropzone="slot0" data-coins="slot0" aria-label="Empreinte 1"></div>
+                <div class="s6-ring-slot is-1" data-dropzone="slot1" data-coins="slot1" aria-label="Empreinte 2"></div>
+                <div class="s6-ring-slot is-2" data-dropzone="slot2" data-coins="slot2" aria-label="Empreinte 3"></div>
+              </div>
+            </section>
+          </div>
+
+          <section class="s6-drawer-rp" data-slot="drawer-stage" data-dropzone="drawer" aria-label="Tiroir des pièces">
+            <img class="s6-drawer-layer is-back" src="${asset('salle6/salle6_ui_tiroir-back.webp')}" alt="" draggable="false">
+            <img class="s6-drawer-layer is-fond" src="${asset('salle6/salle6_ui_tiroir-fond.webp')}" alt="" draggable="false">
+            <div class="s6-drawer-coins" data-slot="drawer-coins"></div>
+            <img class="s6-drawer-layer is-front" src="${asset('salle6/salle6_ui_tiroir-front.webp')}" alt="" draggable="false">
+          </section>
+
+          <div class="s6-drag-layer" data-slot="drag-layer"></div>
         </div>
-        <span class="s6-dial-entered" data-slot="dial-entered" aria-hidden="true">${'<i></i>'.repeat(COFFER_CODE.length)}</span>`;
+      `);
+
+      tokens = COIN_ITEMS.map((item) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 's6-coin';
+        b.dataset.coin = String(item.id);
+        b.setAttribute('aria-label', `Pièce ${item.name}`);
+        b.innerHTML = `<img src="${asset(`salle6/${item.file}.webp`)}" alt="" draggable="false">`;
+        wireCoinDrag(b, item.id);
+        return b;
+      });
+
+      zq('weigh-action')!.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (weighingsLeft === 0) rearm();
+        else weighNow();
+      });
+
+      renderBoitierLayers(false);
+      placeTokens();
+      refreshScale();
+      startDrawerPhysics();
+    }
+
+    function weighNow(): void {
+      if (weighingsLeft === 0 || checking || codeRevealed) return;
+      const left = coinsIn('left');
+      const right = coinsIn('right');
+      if (!left.length && !right.length) {
+        hud.notify('Pose d’abord des pièces sur les plateaux pour peser.');
+        return;
+      }
+      weighingsLeft -= 1;
+      const r = weigh(left.map((i) => weights[i]!), right.map((i) => weights[i]!));
+      tilt(r === 'left' ? -12 : r === 'right' ? 12 : 0, 1400, 'outElastic(1, .6)');
+      zq('caption')!.textContent =
+        r === 'equal'
+          ? 'Équilibre parfait.'
+          : r === 'left'
+            ? 'Le plateau gauche est plus lourd.'
+            : 'Le plateau droit est plus lourd.';
+      if (weighingsLeft === 0) {
+        hud.notify('Dernière pesée effectuée : place tes 3 pièces sur le boîtier ou réinitialise.');
+      }
+      refreshScale();
+    }
+
+    function rearm(): void {
+      if (checking || codeRevealed) return;
+      loc.forEach((_, i) => {
+        loc[i] = 'drawer';
+      });
+      const fresh = initialDrawerPositions();
+      fresh.forEach((p, i) => { coinPos[i] = p; });
+      weighingsLeft = WEIGHINGS_PER_TRY;
+      placeTokens();
+      levelBeam();
+      refreshScale();
+      hud.notify(`Trébuchet réarmé (${WEIGHINGS_PER_TRY} pesées).`);
+    }
+
+    async function tryCoffer(): Promise<void> {
+      const box = zq('boitier');
+      if (!box) return;
+      const session = benchSession;
+      checking = true;
+      refreshScale();
+      const ids = inSlots();
+      await track(animate(box, { scale: [1, 1.03, 1], duration: motionDuration(380), ease: 'inOutSine' }));
+      if (destroyed || session !== benchSession) return;
+
+      if (checkCoffer(ids.map((i) => weights[i]!))) {
+        codeRevealed = true;
+        store.setFlag('room6.codeRevealed', true);
+        checking = false;
+        ctx.audio.playSfx('cadenas');
+        renderBoitierLayers(true);
+        refreshScale();
+        hud.notify('Le contrepoids bascule ! Un petit billet apparaît dans le tiroir du boîtier.', 'ok');
+        return;
+      }
+
+      store.recordError();
+      ctx.audio.playSfx('erreur');
+      await track(animate(box, { x: [0, -10, 10, -7, 7, 0], duration: motionDuration(460), ease: 'inOutSine' }));
+      if (destroyed || session !== benchSession) return;
+
+      ids.forEach((i, k) => {
+        loc[i] = 'drawer';
+        nudgeDrawerCoin(i, 0.34 + k * 0.16, 0.42, (k - 1) * 0.35, 0.25);
+      });
+      weighingsLeft = WEIGHINGS_PER_TRY;
+      checking = false;
+      placeTokens();
+      levelBeam();
+      refreshScale();
+      hud.notify('Le mécanisme refuse ces pièces : au moins une est trop lourde. Trébuchet réarmé.', 'err');
+    }
+
+    // --- Gros plan du coffre verrouillé (vue de face + cadran RP) ---
+    function openChestDial(): void {
+      entered = [];
+      const numerals = Array.from(
+        { length: DIAL_NOTCHES },
+        (_, d) => `<span class="s6-dial-num" style="--a:${d * NOTCH_DEG}deg"><b>${d}</b></span>`,
+      ).join('');
+      openFramelessZoom(`
+        <div class="s6-chest-zoom" data-slot="chest-zoom">
+          <div class="s6-chest-hero">
+            <img class="s6-chest-hero-img" src="${asset('salle6/salle6_ui_coffre-face.webp')}" alt="Coffret du Chambellan" draggable="false">
+            <div class="s6-dial-overlay">
+              <div class="s6-dial-box">
+                <span class="s6-dial-marker" aria-hidden="true"></span>
+                <div class="s6-dial" data-slot="dial" role="slider" tabindex="0" aria-label="Cadran du coffret (glisser pour tourner, bouton central pour valider)" aria-valuemin="0" aria-valuemax="9">
+                  <img class="s6-dial-img" src="${asset('salle6/salle6_ui_cadran.webp')}" alt="" draggable="false">
+                  ${numerals}
+                </div>
+                <button type="button" class="s6-dial-knob" data-slot="dial-ok" aria-label="Valider le chiffre"></button>
+              </div>
+              <span class="s6-dial-entered" data-slot="dial-entered" aria-hidden="true">${'<i></i>'.repeat(COFFER_CODE.length)}</span>
+            </div>
+          </div>
+          ${
+            codeRevealed
+              ? `<button type="button" class="s6-chest-note" data-slot="chest-note" aria-label="Consulter le billet du code">
+                  <img src="${asset('salle6/salle6_obj_papier-code.webp')}" alt="" draggable="false">
+                  <span class="s6-chest-note-code">${COFFER_PLATE}</span>
+                </button>`
+              : ''
+          }
+        </div>
+      `);
+
+      zq('chest-note')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openNoteOverlay();
+      });
+
       const dial = zq('dial')!;
       setDial(dialDeg);
       refreshEntered();
@@ -266,6 +803,7 @@ function createRoom6(): RoomModule {
         return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
       };
       dial.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
         dial.setPointerCapture(e.pointerId);
         lastAngle = angleAt(e);
       });
@@ -288,11 +826,10 @@ function createRoom6(): RoomModule {
         else return;
         e.preventDefault();
       });
-      zq('dial-ok')!.addEventListener('click', () => void validateDigit());
-      if (animated) {
-        track(animate(zq('code-plate')!, { y: [-24, 0], opacity: [0, 1], duration: motionDuration(600), ease: 'outBack' }));
-        track(animate(zone.querySelector<HTMLElement>('.s6-dial-box')!, { scale: [0.6, 1], opacity: [0, 1], delay: motionDuration(350), duration: motionDuration(500), ease: 'outBack' }));
-      }
+      zq('dial-ok')!.addEventListener('click', (e) => {
+        e.stopPropagation();
+        void validateDigit();
+      });
     }
 
     function setDial(deg: number): void {
@@ -323,180 +860,25 @@ function createRoom6(): RoomModule {
       ctx.audio.playSfx('cadenas', 0.5);
       const knob = zq('dial-ok');
       if (knob) track(animate(knob, { scale: [0.85, 1], duration: motionDuration(220), ease: 'outBack' }));
-      if (entered.length < COFFER_CODE.length) {
-        hud.notify(`Clic ! Le cadran retient le ${entered.length === 1 ? 'premier' : 'deuxième'} chiffre.`);
-        return;
-      }
+      if (entered.length < COFFER_CODE.length) return;
+
       if (checkDialCode(entered, COFFER_CODE)) {
-        hud.notify('Le pêne glisse dans un long cliquetis…', 'ok');
         const dial = zq('dial');
-        if (dial) await track(animate(dial, { rotate: dialDeg - 360, duration: motionDuration(700), ease: 'inOutQuad' }));
+        if (dial) await track(animate(dial, { rotate: dialDeg - 360, duration: motionDuration(650), ease: 'inOutQuad' }));
         if (destroyed) return;
         unlock();
         return;
       }
+
       entered = [];
       store.recordError();
       ctx.audio.playSfx('erreur');
-      const coffer = zq('coffer');
-      if (coffer) await track(animate(coffer, { x: [0, -10, 10, -7, 7, 0], duration: motionDuration(450), ease: 'inOutSine' }));
+      const hero = zq('chest-zoom');
+      if (hero) await track(animate(hero, { x: [0, -10, 10, -7, 7, 0], duration: motionDuration(450), ease: 'inOutSine' }));
       if (destroyed) return;
       refreshEntered();
-      hud.notify('Le pêne ne bouge pas : mauvaise combinaison. Le cadran repart à zéro.', 'err');
+      hud.notify('Mauvaise combinaison : le cadran repart à zéro.', 'err');
     }
-
-    function placeTokens(): void {
-      tokens.forEach((t, i) => {
-        const l = loc[i]!;
-        if (l === 'gone') return t.remove();
-        const host = zoom.querySelector<HTMLElement>(`[data-coins="${l === 'desk' ? `home${i}` : l}"]`);
-        if (host && t.parentElement !== host) host.appendChild(t);
-        t.classList.toggle('is-selected', selectedCoin === i);
-      });
-    }
-
-    function refreshScale(): void {
-      const tally = zq('tally');
-      if (!tally) return;
-      [...tally.children].forEach((d, k) => d.classList.toggle('is-on', k < weighingsLeft));
-      (zq('weigh') as HTMLButtonElement).disabled = weighingsLeft === 0 || checking;
-    }
-
-    function tilt(deg: number, ms: number, ease: string): void {
-      const beam = zq('beam');
-      if (!beam) return;
-      const dy = Math.sin((deg * Math.PI) / 180) * beam.offsetWidth * HOOK_ARM;
-      track(animate(beam, { rotate: deg, duration: motionDuration(ms), ease }));
-      track(animate(zq('pan-left')!, { y: -dy, duration: motionDuration(ms), ease }));
-      track(animate(zq('pan-right')!, { y: dy, duration: motionDuration(ms), ease }));
-    }
-
-    function levelBeam(): void {
-      tilt(0, 300, 'outQuad');
-      const c = zq('caption');
-      if (c) c.textContent = '';
-    }
-
-    function moveCoin(i: number, z: Zone): void {
-      if (checking || loc[i] === 'gone' || loc[i] === z) return;
-      const occupant = z.startsWith('slot') ? loc.indexOf(z) : -1;
-      if (occupant >= 0) loc[occupant] = 'desk';
-      const touchedPan = [loc[i], z].some((x) => x === 'left' || x === 'right');
-      loc[i] = z;
-      selectedCoin = null;
-      ctx.audio.playSfx('pieces', 0.32);
-      placeTokens();
-      if (z.startsWith('slot')) track(animate(tokens[i]!, { y: [-14, 0], scale: [1.2, 1], duration: motionDuration(450), ease: 'outBounce' }));
-      if (touchedPan) levelBeam();
-      refreshScale();
-      if (inSlots().length === SLOTS.length) void tryCoffer();
-    }
-
-    function weighNow(): void {
-      if (weighingsLeft === 0 || checking) return;
-      const left = coinsIn('left');
-      const right = coinsIn('right');
-      if (!left.length && !right.length) {
-        hud.notify('Pose d’abord quelques pièces sur les plateaux pour voir de quel côté ça penche.');
-        return;
-      }
-      weighingsLeft -= 1;
-      const r = weigh(left.map((i) => weights[i]!), right.map((i) => weights[i]!));
-      tilt(r === 'left' ? -12 : r === 'right' ? 12 : 0, 1400, 'outElastic(1, .6)');
-      zq('caption')!.textContent =
-        r === 'equal' ? 'Le fléau reste à l’équilibre.' : `Le fléau penche à ${r === 'left' ? 'gauche' : 'droite'} : ce plateau est plus lourd.`;
-      hud.notify(
-        weighingsLeft
-          ? `Pesée ${WEIGHINGS_PER_TRY - weighingsLeft} sur ${WEIGHINGS_PER_TRY}.`
-          : 'Dernière pesée : tente le coffret ou réinitialise le trébuchet.',
-      );
-      refreshScale();
-    }
-
-    function emptyPans(): void {
-      for (const i of [...coinsIn('left'), ...coinsIn('right')]) loc[i] = 'desk';
-      placeTokens();
-      levelBeam();
-      refreshScale();
-    }
-
-    function rearm(): void {
-      if (checking) return;
-      loc.forEach((l, i) => {
-        if (l !== 'gone') loc[i] = 'desk';
-      });
-      weighingsLeft = WEIGHINGS_PER_TRY;
-      selectedCoin = null;
-      placeTokens();
-      levelBeam();
-      refreshScale();
-      hud.notify(`Trébuchet réarmé (${WEIGHINGS_PER_TRY} pesées).`);
-    }
-
-    async function tryCoffer(): Promise<void> {
-      const coffer = zq('coffer');
-      if (!coffer) return;
-      const session = benchSession;
-      checking = true;
-      refreshScale();
-      const ids = inSlots();
-      hud.notify('Le contrepoids du coffret oscille…');
-      await track(animate(coffer, { scale: [1, 1.03, 1], duration: motionDuration(450), ease: 'inOutSine' }));
-      if (destroyed || session !== benchSession) return;
-      if (checkCoffer(ids.map((i) => weights[i]!))) {
-        // Commit immédiat dès la réussite pour ne jamais perdre la plaque si la modale est fermée en cours d'animation
-        for (const i of ids) loc[i] = 'gone';
-        codeRevealed = true;
-        store.setFlag('room6.codeRevealed', true);
-        await track(animate(ids.map((i) => tokens[i]!), { y: [0, 18], opacity: [1, 0], duration: motionDuration(450), delay: stagger(motionDuration(120)), ease: 'inQuad' }));
-        if (destroyed || session !== benchSession) return;
-        await track(animate(zq('coffer-art') ?? coffer, { rotate: [0, -4, 4, 0], scale: [1, 1.15, 1], duration: motionDuration(700), ease: 'outBack' }));
-        if (destroyed || session !== benchSession) return;
-        checking = false;
-        placeTokens();
-        showDial(true);
-        hud.notify('Le contrepoids bascule : une plaque gravée glisse hors du coffret. Compose le code sur le cadran !', 'ok');
-        return;
-      }
-      store.recordError();
-      ctx.audio.playSfx('erreur');
-      await track(animate(coffer, { x: [0, -12, 12, -9, 9, -4, 4, 0], duration: motionDuration(520), ease: 'inOutSine' }));
-      if (destroyed || session !== benchSession) return;
-      for (const i of ids) loc[i] = 'desk';
-      weighingsLeft = WEIGHINGS_PER_TRY;
-      checking = false;
-      placeTokens();
-      levelBeam();
-      refreshScale();
-      track(animate(ids.map((i) => tokens[i]!), { y: [-30, 0], duration: motionDuration(450), ease: 'outBounce' }));
-      hud.notify(`Le coffret recrache les pièces : au moins une est authentique. Trébuchet réarmé (${WEIGHINGS_PER_TRY} pesées).`, 'err');
-    }
-
-    listen(zoom, 'click', (e) => {
-      const t = e.target as HTMLElement;
-      const coin = t.closest<HTMLElement>('[data-coin]');
-      if (coin) {
-        if (dragMoved) {
-          dragMoved = false;
-          return;
-        }
-        const i = Number(coin.dataset.coin);
-        selectedCoin = selectedCoin === i ? null : i;
-        placeTokens();
-        if (selectedCoin !== null) hud.notify(`Pièce ${COIN_NUMERALS[i]} en main : clique un plateau, une fente ou le bureau.`);
-        return;
-      }
-      const zone = t.closest<HTMLElement>('[data-zone]');
-      if (zone && selectedCoin !== null) moveCoin(selectedCoin, zone.dataset.zone as Zone);
-    });
-
-    listen(zoom, 'keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const z = (e.target as HTMLElement).closest<HTMLElement>('[data-zone]');
-      if (!z || e.target !== z) return;
-      e.preventDefault();
-      z.click();
-    });
 
     listen(hot('registre'), 'click', () => {
       if (boxOpen) {
@@ -504,7 +886,6 @@ function createRoom6(): RoomModule {
         return;
       }
       openBench();
-      hud.notify('Huit pièces d’or, un trébuchet, un coffret à 3 fentes. Trouve les 3 fausses pièces plus légères.');
     });
 
     function renderOpenCofferInScene(animateReveal = false): void {
@@ -568,9 +949,6 @@ function createRoom6(): RoomModule {
     function unlock(): void {
       boxOpen = true;
       store.setFlag('room6.boxOpen', true);
-      weights.forEach((w, i) => {
-        if (w === FAKE_WEIGHT) loc[i] = 'gone';
-      });
       closeZoom();
       ctx.audio.playSfx('cadenas');
       renderOpenCofferInScene(true);
@@ -579,7 +957,7 @@ function createRoom6(): RoomModule {
     }
 
     listen(hot('coffret'), 'click', () => {
-      if (!boxOpen) return openBench();
+      if (!boxOpen) openChestDial();
     });
 
     async function playChamberlain(): Promise<void> {
@@ -671,16 +1049,14 @@ function createRoom6(): RoomModule {
       hud.notify('Tu as toutes les preuves ! Emprunte le passage voûté à gauche vers la salle de banquet.');
     } else if (boxOpen && !rewardsTaken) {
       hud.notify('Le coffret est ouvert : récupère les trois preuves à l’intérieur.');
-    } else {
-      hud.notify('Le cabinet du Chambellan. Un décret sur le bureau, un trébuchet, des pièces d’or… et un coffret verrouillé.');
     }
   }
 
   function unmount(): void {
     destroyed = true;
+    stopPhysics();
     for (const a of running) a.pause();
     running = [];
-    dropDrags();
     for (const c of cleanups) c();
     cleanups = [];
     if (rootEl) {

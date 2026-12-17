@@ -45,7 +45,7 @@ async function boot(): Promise<void> {
 
   const audio = createAudioManager();
 
-  // HUD unifié (bougie de pression/lore sans défaite temps pour l’instant)
+  // HUD unifié (bougie de pression/lore : affiche un avertissement à 00:00 sans bloquer les testeurs)
   const hud = mountGameHud(stage, {
     store: gameStore,
     audioManager: audio,
@@ -54,7 +54,45 @@ async function boot(): Promise<void> {
     showCandle: true,
     showHint: true,
     onReturnHome: () => showWelcome(),
+    onTimerExpire: () => showTimeoutModal(),
   });
+
+  function showTimeoutModal(): void {
+    const host = stage!;
+    if (host.querySelector('[data-slot="timeout-modal"]')) return;
+    const modal = document.createElement('div');
+    modal.className = 'pause-modal timeout-modal';
+    modal.dataset.slot = 'timeout-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Temps écoulé');
+    modal.innerHTML = `
+      <div class="ui-card pause-card timeout-card">
+        <h2 class="ui-card-title">Temps écoulé</h2>
+        <p class="timeout-lead">La bougie s’est consumée : le premier toast a été porté et tu as perdu.</p>
+        <p class="timeout-tester-note">Note aux testeurs : pour vous permettre de découvrir la fin de l’escape game sans tout recommencer, aucune pénalité de fin de partie n’est appliquée. Vous pouvez poursuivre l’enquête.</p>
+        <div class="pause-actions">
+          <button type="button" class="ui-btn is-primary" data-action="timeout-continue">Continuer la partie</button>
+        </div>
+      </div>
+    `;
+    const close = (): void => {
+      window.removeEventListener('keydown', onKey, true);
+      modal.remove();
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.stopImmediatePropagation();
+        close();
+      }
+    };
+    modal.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (target === modal || target.closest('[data-action="timeout-continue"]')) close();
+    });
+    window.addEventListener('keydown', onKey, true);
+    host.appendChild(modal);
+  }
 
   // Rideau de transition monté en dernier enfant pour couvrir le HUD durant les fondus
   const curtain = document.createElement('div');
@@ -206,11 +244,20 @@ async function boot(): Promise<void> {
   window.setInterval(syncRemainingSec, 3000);
   window.addEventListener('pagehide', syncRemainingSec);
 
-  // Raccourci de test : ?salle=1..7 ouvre directement la salle avec l'état attendu
-  if (params.salle) {
-    gameStore.reset(getRoomDebugPreset(params.salle));
-    hud.setRemainingSeconds(gameStore.get().remainingSec);
-    void scenes.goTo(params.salle, { kind: 'from-black' });
+  // Raccourci de test : ?salle=1..7 (+ optionnel ?chrono=N en secondes pour tester la fin du chrono)
+  const chronoParam = new URLSearchParams(window.location.search).get('chrono');
+  const customChrono = chronoParam !== null && chronoParam.trim() !== '' ? Number(chronoParam) : NaN;
+  const hasCustomChrono = Number.isFinite(customChrono) && customChrono >= 0;
+
+  if (params.salle || hasCustomChrono) {
+    const targetRoom = params.salle ?? 'room1';
+    gameStore.reset(getRoomDebugPreset(targetRoom));
+    const startSec = hasCustomChrono ? customChrono : gameStore.get().remainingSec;
+    gameStore.set({ remainingSec: Math.round(startSec) });
+    hud.setRemainingSeconds(startSec);
+    void scenes.goTo(targetRoom, { kind: 'from-black' }).then(() => {
+      if (hasCustomChrono && customChrono === 0) showTimeoutModal();
+    });
     return;
   }
 
